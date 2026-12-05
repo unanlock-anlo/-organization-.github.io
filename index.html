@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  </head>
+  <body>
+    <p>&lt;!DOCTYPE html&gt;</p>
+    <p>&lt;html lang="ja"&gt;</p>
+    <p>&lt;head&gt;</p>
+    <p>&lt;meta charset="utf-8"&gt;</p>
+    <p>&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;</p>
+    <p>&lt;title&gt;めざせスイカ&lt;/title&gt;</p>
+    <p>&lt;link rel="preconnect" href="https://fonts.googleapis.com"&gt;</p>
+    <p>
+      &lt;link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&amp;display=swap"
+      rel="stylesheet"&gt;
+    </p>
+    <p>&lt;style&gt;</p>
+    <p>
+      /* VOICE: 夏の縁日みたいに明るく、やさしい遊び心 IDEA: 木箱にフルーツを積む八百屋の店先 PICTURE:
+      顔のあるフルーツが転がる木枠の箱そのもの COLOUR and TYPE: すいかの赤＋若葉色の地、木の茶。M PLUS Rounded 1c
+      LAYOUT: 小さな題、中央に箱、横（スマホは上）にスコアと次のフルーツ */
+    </p>
+    <p>
+      :root{color-scheme:light
+      dark;--bg:light-dark(#e9f6df,#16271b);--ink:light-dark(#2b2116,#f3ecdf);--sub:light-dark(#6a5a45,#c9bca6);--red:#e8434f;--wood:#b9824b;--wood2:#8a5a2e;--card:light-dark(#fffdf6,#223527)}
+    </p>
+    <p>:root[data-theme=light]{color-scheme:light}</p>
+    <p>:root[data-theme=dark]{color-scheme:dark}</p>
+    <p>*{box-sizing:border-box;min-width:0}</p>
+    <p>
+      body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded
+      1c",system-ui,sans-serif;overflow-x:clip;min-height:100svh}
+    </p>
+    <p>
+      @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+    </p>
+    <p><br /></p>
+    <p>/* 合言葉ゲート画面 */</p>
+    <p>#gate-wrap{min-height:100svh;display:grid;place-items:center;padding:24px 16px}</p>
+    <p>
+      .gate-box{width:min(420px,100%);background:var(--card);border-radius:18px;padding:24px;box-shadow:0 10px 24px
+      -12px rgba(0,0,0,.35);text-align:center}
+    </p>
+    <p>.gate-box h2{margin:0 0 8px;font-size:22px;font-weight:800}</p>
+    <p>.gate-box p{margin:0 0 14px;font-size:14px;color:var(--sub)}</p>
+    <p>
+      .gate-box input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid
+      rgba(106,90,69,.35);background:var(--bg);color:var(--ink);margin-bottom:12px}
+    </p>
+    <p>
+      .gate-error{min-height:20px;margin:10px 0
+      0!important;color:var(--red)!important;font-weight:800;font-size:13px!important}
+    </p>
+    <p><br /></p>
+    <p>/* 合言葉通過後に表示するゲーム本体 */</p>
+    <p>#protected-content{display:none}</p>
+    <p><br /></p>
+    <p>header{padding:18px max(4vw,16px) 6px;text-align:center}</p>
+    <p>h1{margin:0;font-size:32px;line-height:1.05;font-weight:800;letter-spacing:.02em}</p>
+    <p>h1 span{color:var(--red)}</p>
+    <p>header p{margin:6px 0 0;color:var(--sub);font-size:14px}</p>
+    <p><br /></p>
+    <p>
+      .stage{display:flex;gap:22px;justify-content:center;align-items:flex-start;padding:12px max(3vw,10px)
+      28px;flex-wrap:wrap}
+    </p>
+    <p>
+      .box{position:relative;width:min(440px,100%,calc((100svh - 150px) *
+      .714));padding:12px;border-radius:18px;background:linear-gradient(var(--wood),var(--wood2));box-shadow:0 14px 30px
+      -12px rgba(60,30,0,.55),inset 0 2px 0 rgba(255,255,255,.35)}
+    </p>
+    <p>
+      .box
+      canvas{display:block;width:100%;aspect-ratio:400/560;border-radius:8px;touch-action:none;cursor:pointer;background:#fff7e4}
+    </p>
+    <p>.panel{width:220px;display:grid;gap:12px}</p>
+    <p>
+      .card{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 6px 18px -10px rgba(0,0,0,.35)}
+    </p>
+    <p>.lbl{font-size:13px;color:var(--sub);margin:0}</p>
+    <p>.num{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}</p>
+    <p>.row{display:flex;justify-content:space-between;align-items:center;gap:8px}</p>
+    <p>#next{width:64px;height:64px}</p>
+    <p>.evo{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}</p>
+    <p>.evo canvas{width:28px;height:28px}</p>
+    <p>.evo b{font-size:12px;color:var(--sub);font-weight:500}</p>
+    <p>
+      button{font:inherit;font-weight:800;font-size:16px;min-height:44px;border:0;border-radius:12px;padding:0
+      18px;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 4px 0 #a8242e}
+    </p>
+    <p>button:active{transform:translateY(2px);box-shadow:0 2px 0 #a8242e}</p>
+    <p>button:focus-visible{outline:3px solid #2e7d32;outline-offset:3px}</p>
+    <p>.help{font-size:13px;color:var(--sub);margin:0}</p>
+    <p>
+      .over{position:absolute;inset:12px;border-radius:8px;display:none;place-items:center;background:rgba(40,25,10,.55);backdrop-filter:blur(2px)}
+    </p>
+    <p>.over.on{display:grid}</p>
+    <p>.over .card{text-align:center;padding:22px 26px;min-width:220px}</p>
+    <p>.over h2{margin:0 0 4px;font-size:26px}</p>
+    <p>@media(max-width:720px){</p>
+    <p>.stage{gap:10px}</p>
+    <p>.panel{order:-1;width:min(440px,100%);grid-template-columns:1fr 1fr auto;gap:8px}</p>
+    <p>.panel .card{padding:8px 10px}</p>
+    <p>.num{font-size:24px}</p>
+    <p>#next{width:44px;height:44px}</p>
+    <p>.evoCard,.help{display:none}</p>
+    <p>.panel button{align-self:stretch;padding:0 12px}</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>.custom{max-width:900px;margin:0 auto 40px;padding:0 max(3vw,12px)}</p>
+    <p>
+      .custom details{background:var(--card);border-radius:16px;padding:6px 18px 16px;box-shadow:0 6px 18px -10px
+      rgba(0,0,0,.35)}
+    </p>
+    <p>
+      .custom summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
+    </p>
+    <p>.custom p{margin:6px 0 12px;color:var(--sub);font-size:14px}</p>
+    <p>.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}</p>
+    <p>
+      .pick{display:inline-flex;align-items:center;min-height:44px;padding:0
+      14px;border-radius:12px;background:#2e7d32;color:#fff;font-weight:800;font-size:14px;cursor:pointer}
+    </p>
+    <p>.pick input{position:absolute;opacity:0;width:1px;height:1px}</p>
+    <p>.pick:focus-within{outline:3px solid var(--red);outline-offset:2px}</p>
+    <p>.tools label.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;min-height:44px}</p>
+    <p>.tools label.chk input{width:20px;height:20px}</p>
+    <p>.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid currentColor;font-size:14px}</p>
+    <p>
+      #editor{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+    </p>
+    <p>
+      #editor li{display:flex;align-items:center;gap:10px;padding:6px
+      8px;border-radius:12px;background:light-dark(#f1f8ea,#1b2c20);flex-wrap:wrap}
+    </p>
+    <p>#editor canvas{width:44px;height:44px;flex:none}</p>
+    <p>#editor .nm{flex:1;font-size:14px;font-weight:800}</p>
+    <p>#editor .pick{min-height:36px;font-size:13px;padding:0 10px}</p>
+    <p>
+      #editor .undo{min-height:36px;font-size:13px;padding:0
+      10px;background:transparent;color:var(--sub);box-shadow:none;text-decoration:underline}
+    </p>
+    <p>&lt;/style&gt;</p>
+    <p>&lt;/head&gt;</p>
+    <p>&lt;body&gt;</p>
+    <p><br /></p>
+    <p>&lt;!-- 合言葉を入力する画面 --&gt;</p>
+    <p>&lt;div id="gate-wrap"&gt;</p>
+    <p>&lt;div id="gate" class="gate-box"&gt;</p>
+    <p>&lt;h2&gt;合言葉を入力してください&lt;/h2&gt;</p>
+    <p>&lt;p&gt;あそぶには合言葉が必要です。&lt;/p&gt;</p>
+    <p>&lt;input type="password" id="passcode-input" placeholder="合言葉を入力" autocomplete="off"&gt;</p>
+    <p>&lt;button type="button" id="passcode-btn" style="width:100%"&gt;入る&lt;/button&gt;</p>
+    <p>&lt;p id="error-msg" class="gate-error"&gt;&lt;/p&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p><br /></p>
+    <p>&lt;!-- 合言葉が合っていたときに表示されるゲーム本体 --&gt;</p>
+    <p>&lt;div id="protected-content"&gt;</p>
+    <p>&lt;header&gt;</p>
+    <p>&lt;h1&gt;めざせ&lt;span&gt;スイカ&lt;/span&gt;&lt;/h1&gt;</p>
+    <p>&lt;p&gt;同じフルーツどうしをくっつけると、ひとつ大きなフルーツに。箱からあふれないように！&lt;/p&gt;</p>
+    <p>&lt;a href="about01.html"&gt;2ページ目へ&lt;/a&gt;</p>
+    <p>&lt;/header&gt;</p>
+    <p><br /></p>
+    <p>&lt;main class="stage"&gt;</p>
+    <p>&lt;div class="box"&gt;</p>
+    <p>&lt;canvas id="cv" aria-label="ゲーム画面"&gt;&lt;/canvas&gt;</p>
+    <p>&lt;div class="over" id="over"&gt;</p>
+    <p>&lt;div class="card"&gt;</p>
+    <p>&lt;h2&gt;ゲームオーバー&lt;/h2&gt;</p>
+    <p>&lt;p class="lbl"&gt;今回のスコア&lt;/p&gt;</p>
+    <p>&lt;div class="num" id="finalScore"&gt;0&lt;/div&gt;</p>
+    <p>&lt;p class="lbl" id="bestMsg" style="margin:4px 0 14px"&gt;&lt;/p&gt;</p>
+    <p>&lt;button type="button" id="again"&gt;もう一度あそぶ&lt;/button&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p><br /></p>
+    <p>&lt;aside class="panel"&gt;</p>
+    <p>&lt;div class="card"&gt;</p>
+    <p>&lt;p class="lbl"&gt;スコア&lt;/p&gt;</p>
+    <p>&lt;div class="num" id="score"&gt;0&lt;/div&gt;</p>
+    <p>&lt;p class="lbl"&gt;ベスト &lt;span id="best"&gt;0&lt;/span&gt;&lt;/p&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;div class="card row"&gt;</p>
+    <p>&lt;div&gt;</p>
+    <p>&lt;p class="lbl"&gt;つぎ&lt;/p&gt;</p>
+    <p>&lt;p class="lbl" id="nextName" style="color:var(--ink)"&gt;&lt;/p&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;canvas id="next"&gt;&lt;/canvas&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;div class="card evoCard"&gt;</p>
+    <p>&lt;p class="lbl"&gt;しんかの順番&lt;/p&gt;</p>
+    <p>&lt;div class="evo" id="evo"&gt;&lt;/div&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>&lt;button type="button" id="reset"&gt;やりなおす&lt;/button&gt;</p>
+    <p>
+      &lt;p class="help"&gt;マウス・指で位置を決めて、はなすと落ちます。キーボードは ← →
+      で移動、スペースで落とす。&lt;/p&gt;
+    </p>
+    <p>&lt;/aside&gt;</p>
+    <p>&lt;/main&gt;</p>
+    <p><br /></p>
+    <p>&lt;section class="custom"&gt;</p>
+    <p>&lt;details open&gt;</p>
+    <p>&lt;summary&gt;自分のイラストでつくる&lt;/summary&gt;</p>
+    <p>
+      &lt;p&gt;フルーツごとに画像（PNG・JPG
+      など）を選ぶと、その絵がゲームに使われます。当たり判定は丸のままなので、丸っぽい絵や背景が透明な PNG
+      がおすすめ。選んだ画像はこのブラウザに保存され、次に開いたときも使えます。&lt;/p&gt;
+    </p>
+    <p>&lt;div class="tools"&gt;</p>
+    <p>
+      &lt;label class="pick"&gt;まとめて選ぶ（最大11枚）&lt;input type="file" id="bulk" accept="image/*"
+      multiple&gt;&lt;/label&gt;
+    </p>
+    <p>&lt;label class="chk"&gt;&lt;input type="checkbox" id="round" checked&gt;丸く切り抜く&lt;/label&gt;</p>
+    <p>&lt;button type="button" class="ghost" id="clearAll"&gt;ぜんぶ元の絵に戻す&lt;/button&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p>
+      &lt;p style="margin-top:-6px"&gt;まとめて選ぶときは、ファイル名の順に小さいフルーツから割り当てます（例：01.png,
+      02.png …）。&lt;/p&gt;
+    </p>
+    <p>&lt;ol id="editor"&gt;&lt;/ol&gt;</p>
+    <p>&lt;/details&gt;</p>
+    <p>&lt;/section&gt;</p>
+    <p>&lt;/div&gt;</p>
+    <p><br /></p>
+    <p>&lt;script&gt;</p>
+    <p>// ===== 合言葉設定 =====</p>
+    <p>const CORRECT_PASSCODE = "neko";</p>
+    <p>let unlocked = false;</p>
+    <p><br /></p>
+    <p>function unlockGame() {</p>
+    <p>const input = document.getElementById("passcode-input").value;</p>
+    <p>const errorMsg = document.getElementById("error-msg");</p>
+    <p>if (input === CORRECT_PASSCODE) {</p>
+    <p>unlocked = true;</p>
+    <p>document.getElementById("gate-wrap").style.display = "none";</p>
+    <p>document.getElementById("protected-content").style.display = "block";</p>
+    <p>resize();</p>
+    <p>refreshAll();</p>
+    <p>} else {</p>
+    <p>errorMsg.textContent = "合言葉が違います。";</p>
+    <p>}</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>document.getElementById("passcode-btn").addEventListener("click", unlockGame);</p>
+    <p>document.getElementById("passcode-input").addEventListener("keydown", function (e) {</p>
+    <p>if (e.key === "Enter") {</p>
+    <p>unlockGame();</p>
+    <p>}</p>
+    <p>});</p>
+    <p><br /></p>
+    <p>/* ===== ゲーム設定（ここを書き換えればOK） ===== */</p>
+    <p>const IMAGE_DIR = 'images/';</p>
+    <p>const IMAGE_NAME = n =&gt; `fruit${n}.png`;</p>
+    <p>const SHOW_EDITOR = true;</p>
+    <p><br /></p>
+    <p>const W = 400, H = 560, LINE = 96, DROPY = 48, G = 1500;</p>
+    <p>const F = [</p>
+    <p>{n:'さくらんぼ',r:13,c:['#ff6b6b','#c81d33']},</p>
+    <p>{n:'いちご',r:18,c:['#ff7a7a','#e0283a']},</p>
+    <p>{n:'ぶどう',r:25,c:['#b07ae8','#6a2fb3']},</p>
+    <p>{n:'デコポン',r:31,c:['#ffc04d','#f08a12']},</p>
+    <p>{n:'かき',r:38,c:['#ff9a4a','#e2561b']},</p>
+    <p>{n:'りんご',r:46,c:['#ff5a5a','#c21a2a']},</p>
+    <p>{n:'なし',r:54,c:['#f4ee9a','#cbbf4a']},</p>
+    <p>{n:'もも',r:62,c:['#ffd0d6','#f37c92']},</p>
+    <p>{n:'パイナップル',r:71,c:['#ffe066','#e0a91c']},</p>
+    <p>{n:'メロン',r:84,c:['#d9f2a0','#8fc24a']},</p>
+    <p>{n:'スイカ',r:100,c:['#5cc25c','#1f7a2b']}</p>
+    <p>];</p>
+    <p>const PTS = [1,3,6,10,15,21,28,36,45,55,66];</p>
+    <p>const SS = 3;</p>
+    <p>const rnd = s =&gt; {</p>
+    <p>const x = Math.sin(s * 9301 + 49297) * 233280;</p>
+    <p>return x - Math.floor(x);</p>
+    <p>};</p>
+    <p><br /></p>
+    <p>function drawFruit(g, i, r) {</p>
+    <p>const f = F[i];</p>
+    <p>const grd = g.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r);</p>
+    <p>grd.addColorStop(0,f.c[0]);</p>
+    <p>grd.addColorStop(1,f.c[1]);</p>
+    <p>g.save();</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(0,0,r,0,7);</p>
+    <p>g.fillStyle = grd;</p>
+    <p>g.fill();</p>
+    <p>g.save();</p>
+    <p>g.clip();</p>
+    <p>if (i===1) {</p>
+    <p>g.fillStyle='#ffe58a';</p>
+    <p>for (let k=0;k&lt;26;k++) {</p>
+    <p>const a=rnd(k)*7,d=Math.sqrt(rnd(k+50))*r*.85;</p>
+    <p>g.beginPath();</p>
+    <p>g.ellipse(Math.cos(a)*d,Math.sin(a)*d,r*.04,r*.07,a,0,7);</p>
+    <p>g.fill();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===2) {</p>
+    <p>g.fillStyle='rgba(255,255,255,.18)';</p>
+    <p>for (let k=0;k&lt;5;k++) {</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(-r*.5+k*r*.25,r*.45-((k%2)*r*.2),r*.28,0,7);</p>
+    <p>g.fill();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===3) {</p>
+    <p>g.fillStyle='rgba(180,80,0,.25)';</p>
+    <p>for (let k=0;k&lt;60;k++) {</p>
+    <p>const a=rnd(k)*7,d=Math.sqrt(rnd(k+9))*r;</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(Math.cos(a)*d,Math.sin(a)*d,r*.025,0,7);</p>
+    <p>g.fill();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===6) {</p>
+    <p>g.fillStyle='rgba(140,100,30,.45)';</p>
+    <p>for (let k=0;k&lt;70;k++) {</p>
+    <p>const a=rnd(k)*7,d=Math.sqrt(rnd(k+3))*r;</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(Math.cos(a)*d,Math.sin(a)*d,r*.02,0,7);</p>
+    <p>g.fill();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===7) {</p>
+    <p>g.strokeStyle='rgba(200,60,90,.45)';</p>
+    <p>g.lineWidth=r*.05;</p>
+    <p>g.beginPath();</p>
+    <p>g.moveTo(r*.05,-r);</p>
+    <p>g.quadraticCurveTo(-r*.35,0,r*.1,r);</p>
+    <p>g.stroke();</p>
+    <p>}</p>
+    <p>if (i===8) {</p>
+    <p>g.strokeStyle='rgba(150,95,0,.55)';</p>
+    <p>g.lineWidth=r*.035;</p>
+    <p>for (let k=-6;k&lt;=6;k++) {</p>
+    <p>g.beginPath();</p>
+    <p>g.moveTo(k*r*.3-r,-r);</p>
+    <p>g.lineTo(k*r*.3+r,r);</p>
+    <p>g.stroke();</p>
+    <p>g.beginPath();</p>
+    <p>g.moveTo(k*r*.3+r,-r);</p>
+    <p>g.lineTo(k*r*.3-r,r);</p>
+    <p>g.stroke();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===9) {</p>
+    <p>g.strokeStyle='rgba(255,255,240,.7)';</p>
+    <p>g.lineWidth=r*.025;</p>
+    <p>for (let k=0;k&lt;22;k++) {</p>
+    <p>g.beginPath();</p>
+    <p>let x=(rnd(k)-.5)*2*r,y=(rnd(k+7)-.5)*2*r;</p>
+    <p>g.moveTo(x,y);</p>
+    <p>for (let s=0;s&lt;4;s++) {</p>
+    <p>x+=(rnd(k*5+s)-.5)*r*.6;</p>
+    <p>y+=(rnd(k*3+s+1)-.5)*r*.6;</p>
+    <p>g.lineTo(x,y);</p>
+    <p>}</p>
+    <p>g.stroke();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>if (i===10) {</p>
+    <p>g.fillStyle='#0f4a17';</p>
+    <p>for (let k=-3;k&lt;=3;k++) {</p>
+    <p>g.beginPath();</p>
+    <p>const x0=k*r*.32;</p>
+    <p>g.moveTo(x0,-r);</p>
+    <p>for (let y=-r;y&lt;=r;y+=r*.2) g.lineTo(x0+((y/r*5|0)%2?r*.07:-r*.07),y);</p>
+    <p>for (let y=r;y&gt;=-r;y-=r*.2) g.lineTo(x0+r*.1+((y/r*5|0)%2?r*.07:-r*.07),y);</p>
+    <p>g.fill();</p>
+    <p>}</p>
+    <p>}</p>
+    <p>g.restore();</p>
+    <p><br /></p>
+    <p>g.fillStyle='rgba(255,255,255,.45)';</p>
+    <p>g.beginPath();</p>
+    <p>g.ellipse(-r*.42,-r*.45,r*.2,r*.11,-.7,0,7);</p>
+    <p>g.fill();</p>
+    <p><br /></p>
+    <p>const leaf=(x,y,a,s)=&gt;{</p>
+    <p>g.save();</p>
+    <p>g.translate(x,y);</p>
+    <p>g.rotate(a);</p>
+    <p>g.fillStyle='#3f9b3a';</p>
+    <p>g.beginPath();</p>
+    <p>g.ellipse(s*.5,0,s*.5,s*.22,0,0,7);</p>
+    <p>g.fill();</p>
+    <p>g.restore();</p>
+    <p>};</p>
+    <p>g.strokeStyle='#6b4a1f';</p>
+    <p>g.lineCap='round';</p>
+    <p>
+      if (i===0)
+      {g.lineWidth=r*.12;g.beginPath();g.moveTo(0,-r*.8);g.quadraticCurveTo(r*.2,-r*1.3,r*.6,-r*1.25);g.stroke()}
+    </p>
+    <p>if (i===1) {for (let k=0;k&lt;5;k++) leaf(0,-r*.85,-Math.PI/2+(k-2)*.6,r*.45)}</p>
+    <p>
+      if (i===2||i===5||i===7)
+      {g.lineWidth=r*.08;g.beginPath();g.moveTo(0,-r*.85);g.lineTo(r*.05,-r*1.12);g.stroke();leaf(r*.05,-r*1.02,-.5,r*.5)}
+    </p>
+    <p>if (i===3) {g.fillStyle=F[3].c[0];g.beginPath();g.arc(0,-r*.88,r*.25,0,7);g.fill();leaf(0,-r*1.05,-.4,r*.35)}</p>
+    <p>
+      if (i===4) {g.fillStyle='#2f6b2a';for (let
+      k=0;k&lt;4;k++){g.save();g.translate(0,-r*.82);g.rotate(k*Math.PI/2+.78);g.beginPath();g.ellipse(r*.18,0,r*.2,r*.1,0,0,7);g.fill();g.restore()}}
+    </p>
+    <p>if (i===8) {for (let k=0;k&lt;5;k++) leaf(0,-r*.85,-Math.PI/2+(k-2)*.35,r*.42)}</p>
+    <p>
+      if (i===10)
+      {g.lineWidth=r*.05;g.beginPath();g.moveTo(0,-r*.95);g.quadraticCurveTo(r*.1,-r*1.12,r*.2,-r*1.08);g.stroke()}
+    </p>
+    <p><br /></p>
+    <p>const dark=i===10||i===2;</p>
+    <p>g.fillStyle=dark?'#fff':'#3a2210';</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(-r*.27,r*.02,r*.075,0,7);</p>
+    <p>g.arc(r*.27,r*.02,r*.075,0,7);</p>
+    <p>g.fill();</p>
+    <p>g.fillStyle='rgba(255,120,140,.45)';</p>
+    <p>g.beginPath();</p>
+    <p>g.ellipse(-r*.45,r*.2,r*.1,r*.06,0,0,7);</p>
+    <p>g.ellipse(r*.45,r*.2,r*.1,r*.06,0,0,7);</p>
+    <p>g.fill();</p>
+    <p>g.strokeStyle=dark?'#fff':'#3a2210';</p>
+    <p>g.lineWidth=Math.max(1,r*.05);</p>
+    <p>g.beginPath();</p>
+    <p>g.arc(0,r*.12,r*.13,.2,Math.PI-.2);</p>
+    <p>g.stroke();</p>
+    <p>g.restore();</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>const custom=Array(11).fill(null);</p>
+    <p>const served=Array(11).fill(null);</p>
+    <p>let clipRound=true;</p>
+    <p><br /></p>
+    <p>function makeSprite(i) {</p>
+    <p>const f=F[i],r=f.r,pad=r*.4,sz=Math.ceil((r+pad)*2*SS),c=document.createElement('canvas');</p>
+    <p>c.width=c.height=sz;</p>
+    <p>const g=c.getContext('2d');</p>
+    <p>g.translate(sz/2,sz/2);</p>
+    <p>g.scale(SS,SS);</p>
+    <p>const img=custom[i]||served[i];</p>
+    <p>if (!img) {drawFruit(g,i,r);return c}</p>
+    <p>const iw=img.naturalWidth,ih=img.naturalHeight,d=r*2;</p>
+    <p>if (clipRound) {</p>
+    <p>const k=Math.max(d/iw,d/ih);</p>
+    <p>g.beginPath();g.arc(0,0,r,0,7);g.clip();</p>
+    <p>g.drawImage(img,-iw*k/2,-ih*k/2,iw*k,ih*k);</p>
+    <p>} else {</p>
+    <p>const k=Math.min(d/iw,d/ih)*1.08;</p>
+    <p>g.drawImage(img,-iw*k/2,-ih*k/2,iw*k,ih*k);</p>
+    <p>}</p>
+    <p>return c;</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>const sprites=F.map((f,i)=&gt;makeSprite(i));</p>
+    <p>function paintSmall(c,i) {</p>
+    <p>const d=Math.min(devicePixelRatio||1,3),s=c.clientWidth||28;</p>
+    <p>if (!s) return;</p>
+    <p>c.width=c.height=s*d;</p>
+    <p>const g=c.getContext('2d');</p>
+    <p>const sp=sprites[i],k=(s*d*.82)/(F[i].r*2*SS);</p>
+    <p>g.translate(c.width/2,c.height/2+s*d*.05);</p>
+    <p>g.scale(k,k);</p>
+    <p>g.drawImage(sp,-sp.width/2,-sp.height/2);</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>const evo=document.getElementById('evo');</p>
+    <p>
+      evo.innerHTML=F.map((f,i)=&gt;`&lt;canvas
+      title="${f.n}"&gt;&lt;/canvas&gt;${i&lt;10?'&lt;b&gt;›&lt;/b&gt;':''}`).join('');
+    </p>
+    <p>const paintEvo=()=&gt;[...evo.querySelectorAll('canvas')].forEach((c,i)=&gt;paintSmall(c,i));</p>
+    <p>paintEvo();</p>
+    <p><br /></p>
+    <p>const ed=document.getElementById('editor');</p>
+    <p>
+      ed.innerHTML=F.map((f,i)=&gt;`&lt;li&gt;&lt;canvas data-i="${i}"&gt;&lt;/canvas&gt;&lt;span class="nm"&gt;${i+1}.
+      ${f.n}&lt;/span&gt; &lt;label class="pick"&gt;画像をえらぶ&lt;input type="file" accept="image/*"
+      data-i="${i}"&gt;&lt;/label&gt; &lt;button type="button" class="undo" data-i="${i}"
+      hidden&gt;もとに戻す&lt;/button&gt;&lt;/li&gt;`).join('');
+    </p>
+    <p><br /></p>
+    <p>function refreshAll() {</p>
+    <p>for (let i=0;i&lt;11;i++) sprites[i]=makeSprite(i);</p>
+    <p>paintEvo();</p>
+    <p>paintSmall(document.getElementById('next'),nextT);</p>
+    <p>ed.querySelectorAll('canvas').forEach(c=&gt;paintSmall(c,+c.dataset.i));</p>
+    <p>ed.querySelectorAll('.undo').forEach(b=&gt;b.hidden=!custom[+b.dataset.i]);</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function setImage(i,file) {</p>
+    <p>return new Promise(res=&gt;{</p>
+    <p>const url=URL.createObjectURL(file),src=new Image();</p>
+    <p>src.onload=()=&gt;{</p>
+    <p>const m=256,k=Math.min(1,m/Math.max(src.naturalWidth,src.naturalHeight)),c=document.createElement('canvas');</p>
+    <p>c.width=Math.round(src.naturalWidth*k);</p>
+    <p>c.height=Math.round(src.naturalHeight*k);</p>
+    <p>c.getContext('2d').drawImage(src,0,0,c.width,c.height);</p>
+    <p>URL.revokeObjectURL(url);</p>
+    <p>const du=c.toDataURL('image/png'),img=new Image();</p>
+    <p>img.onload=()=&gt;{</p>
+    <p>custom[i]=img;</p>
+    <p>try{localStorage.setItem('suika-img-'+i,du)}catch(e){}</p>
+    <p>res();</p>
+    <p>};</p>
+    <p>img.src=du;</p>
+    <p>};</p>
+    <p>src.onerror=()=&gt;{URL.revokeObjectURL(url);res()};</p>
+    <p>src.src=url;</p>
+    <p>});</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>
+      ed.addEventListener('change',async e=&gt;{const inp=e.target;if(!inp.files||!inp.files[0])return;await
+      setImage(+inp.dataset.i,inp.files[0]);inp.value='';refreshAll()});
+    </p>
+    <p>
+      ed.addEventListener('click',e=&gt;{const b=e.target.closest('.undo');if(!b)return;const
+      i=+b.dataset.i;custom[i]=null;try{localStorage.removeItem('suika-img-'+i)}catch(e){}refreshAll()});
+    </p>
+    <p>document.getElementById('bulk').addEventListener('change',async e=&gt;{</p>
+    <p>const fs=[...e.target.files].sort((a,b)=&gt;a.name.localeCompare(b.name,'ja',{numeric:true})).slice(0,11);</p>
+    <p>for (let i=0;i&lt;fs.length;i++) await setImage(i,fs[i]);</p>
+    <p>e.target.value='';</p>
+    <p>refreshAll();</p>
+    <p>});</p>
+    <p>
+      document.getElementById('round').addEventListener('change',e=&gt;{clipRound=e.target.checked;try{localStorage.setItem('suika-round',clipRound?'1':'0')}catch(_){}refreshAll()});
+    </p>
+    <p>
+      document.getElementById('clearAll').addEventListener('click',()=&gt;{for(let
+      i=0;i&lt;11;i++){custom[i]=null;try{localStorage.removeItem('suika-img-'+i)}catch(e){}}refreshAll()});
+    </p>
+    <p><br /></p>
+    <p>for (let i=0;i&lt;11;i++) {</p>
+    <p>const img=new Image();</p>
+    <p>img.onload=()=&gt;{served[i]=img;refreshAll()};</p>
+    <p>img.src=IMAGE_DIR+IMAGE_NAME(i+1);</p>
+    <p>}</p>
+    <p>if (!SHOW_EDITOR) document.querySelector('.custom').hidden=true;</p>
+    <p><br /></p>
+    <p>try {</p>
+    <p>
+      if (localStorage.getItem('suika-round')==='0') {clipRound=false;document.getElementById('round').checked=false}
+    </p>
+    <p>let pending=0;</p>
+    <p>for (let i=0;i&lt;11;i++) {</p>
+    <p>const du=localStorage.getItem('suika-img-'+i);</p>
+    <p>if (du) {</p>
+    <p>pending++;</p>
+    <p>const img=new Image();</p>
+    <p>img.onload=()=&gt;{custom[i]=img;if(--pending===0)refreshAll()};</p>
+    <p>img.src=du;</p>
+    <p>}</p>
+    <p>}</p>
+    <p>} catch(e){}</p>
+    <p><br /></p>
+    <p>const cv=document.getElementById('cv'),ctx=cv.getContext('2d');</p>
+    <p>const $=id=&gt;document.getElementById(id);</p>
+    <p>let bodies,score,held,nextT,heldX,cooldown,over,t,pops,danger;</p>
+    <p>let best=0;</p>
+    <p>try{best=+localStorage.getItem('suika-best')||0}catch(e){}</p>
+    <p>$('best').textContent=best;</p>
+    <p><br /></p>
+    <p>
+      function
+      newHeld(){held=nextT;nextT=Math.floor(Math.random()*5);paintSmall($('next'),nextT);$('nextName').textContent=F[nextT].n}
+    </p>
+    <p>
+      function
+      reset(){bodies=[];score=0;over=false;t=0;pops=[];danger=0;cooldown=0;heldX=W/2;nextT=Math.floor(Math.random()*4);newHeld();$('score').textContent=0;$('over').classList.remove('on')}
+    </p>
+    <p><br /></p>
+    <p>let ac=null;</p>
+    <p>function pop(i){</p>
+    <p>try{</p>
+    <p>ac=ac||new AudioContext();</p>
+    <p>const o=ac.createOscillator(),gn=ac.createGain();</p>
+    <p>o.type='sine';</p>
+    <p>o.frequency.setValueAtTime(900-i*60,ac.currentTime);</p>
+    <p>o.frequency.exponentialRampToValueAtTime(220,ac.currentTime+.15);</p>
+    <p>gn.gain.setValueAtTime(.15,ac.currentTime);</p>
+    <p>gn.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.18);</p>
+    <p>o.connect(gn).connect(ac.destination);</p>
+    <p>o.start();o.stop(ac.currentTime+.2);</p>
+    <p>}catch(e){}</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function drop(){</p>
+    <p>if(!unlocked||over||held==null||cooldown&gt;0)return;</p>
+    <p>const r=F[held].r;</p>
+    <p>bodies.push({x:Math.min(W-r,Math.max(r,heldX)),y:DROPY,vx:0,vy:0,r,type:held,a:0,born:t,top:0});</p>
+    <p>held=null;cooldown=.55;</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function addScore(p){</p>
+    <p>score+=p;$('score').textContent=score;</p>
+    <p>
+      if(score&gt;best){best=score;$('best').textContent=best;try{localStorage.setItem('suika-best',best)}catch(e){}}
+    </p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function step(dt){</p>
+    <p>t+=dt;</p>
+    <p>for(const b of bodies){b.vy+=G*dt;b.vx*=.999;b.vy*=.999;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.vx*dt/b.r}</p>
+    <p>const merges=[];</p>
+    <p>for(let it=0;it&lt;6;it++){</p>
+    <p>for(let i=0;i&lt;bodies.length;i++){</p>
+    <p>const a=bodies[i];if(a.dead)continue;</p>
+    <p>for(let j=i+1;j&lt;bodies.length;j++){</p>
+    <p>const b=bodies[j];if(b.dead)continue;</p>
+    <p>const dx=b.x-a.x,dy=b.y-a.y,rr=a.r+b.r,d2=dx*dx+dy*dy;</p>
+    <p>if(d2&gt;=rr*rr||d2===0)continue;</p>
+    <p>if(a.type===b.type){a.dead=b.dead=true;merges.push([a,b]);break}</p>
+    <p>const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ov=rr-d,ma=a.r*a.r,mb=b.r*b.r,s=ma+mb;</p>
+    <p>a.x-=nx*ov*mb/s;a.y-=ny*ov*mb/s;</p>
+    <p>b.x+=nx*ov*ma/s;b.y+=ny*ov*ma/s;</p>
+    <p>const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;</p>
+    <p>if(vn&lt;0){</p>
+    <p>const jn=-(1.15)*vn/(1/ma+1/mb);</p>
+    <p>a.vx-=jn*nx/ma;a.vy-=jn*ny/ma;</p>
+    <p>b.vx+=jn*nx/mb;b.vy+=jn*ny/mb;</p>
+    <p>const tx=-ny,ty=nx,vt=(b.vx-a.vx)*tx+(b.vy-a.vy)*ty,jt=vt*.04/(1/ma+1/mb);</p>
+    <p>a.vx+=jt*tx/ma;a.vy+=jt*ty/ma;</p>
+    <p>b.vx-=jt*tx/mb;b.vy-=jt*ty/mb;</p>
+    <p>}</p>
+    <p>}</p>
+    <p>}</p>
+    <p>for(const b of bodies){</p>
+    <p>if(b.x&lt;b.r){b.x=b.r;if(b.vx&lt;0)b.vx*=-.2}</p>
+    <p>if(b.x&gt;W-b.r){b.x=W-b.r;if(b.vx&gt;0)b.vx*=-.2}</p>
+    <p>if(b.y&gt;H-b.r){b.y=H-b.r;if(b.vy&gt;0)b.vy*=-.15;b.vx*=.985}</p>
+    <p>}</p>
+    <p>}</p>
+    <p>for(const[a,b]of merges){</p>
+    <p>const x=(a.x+b.x)/2,y=(a.y+b.y)/2;</p>
+    <p>pops.push({x,y,r:a.r,life:.35,c:F[a.type].c[0]});</p>
+    <p>pop(a.type);</p>
+    <p>if(a.type===10){addScore(100);continue}</p>
+    <p>const nt=a.type+1,r=F[nt].r;</p>
+    <p>addScore(PTS[nt]);</p>
+    <p>
+      bodies.push({x:Math.min(W-r,Math.max(r,x)),y:Math.min(H-r,y),vx:(a.vx+b.vx)/2,vy:Math.min(0,(a.vy+b.vy)/2)-60,r,type:nt,a:(a.a+b.a)/2,born:t-1,top:0});
+    </p>
+    <p>}</p>
+    <p>bodies=bodies.filter(b=&gt;!b.dead);</p>
+    <p>danger=0;</p>
+    <p>for(const b of bodies){</p>
+    <p>if(t-b.born&gt;1.2&amp;&amp;b.y-b.r&lt;LINE){b.top+=dt;danger=Math.max(danger,b.top)}else b.top=0;</p>
+    <p>if(b.top&gt;2)return gameOver();</p>
+    <p>}</p>
+    <p>if(cooldown&gt;0){cooldown-=dt;if(cooldown&lt;=0&amp;&amp;held==null)newHeld()}</p>
+    <p>for(const p of pops)p.life-=dt;</p>
+    <p>pops=pops.filter(p=&gt;p.life&gt;0);</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function gameOver(){</p>
+    <p>over=true;</p>
+    <p>$('finalScore').textContent=score;</p>
+    <p>$('bestMsg').textContent=score&gt;=best&amp;&amp;score&gt;0?'ベスト更新！':'ベスト '+best;</p>
+    <p>$('over').classList.add('on');</p>
+    <p>$('again').focus();</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>let scale=1,dpr=1;</p>
+    <p>function resize(){</p>
+    <p>if(!unlocked)return;</p>
+    <p>dpr=Math.min(devicePixelRatio||1,3);</p>
+    <p>const w=cv.clientWidth||W;</p>
+    <p>scale=w/W;</p>
+    <p>cv.width=Math.round(w*dpr);</p>
+    <p>cv.height=Math.round(w*H/W*dpr);</p>
+    <p>}</p>
+    <p>const ro=new ResizeObserver(resize);</p>
+    <p>ro.observe(cv);</p>
+    <p><br /></p>
+    <p>function drawSprite(i,x,y,a,k=1){</p>
+    <p>const sp=sprites[i];</p>
+    <p>ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(k/SS,k/SS);</p>
+    <p>ctx.drawImage(sp,-sp.width/2,-sp.height/2);</p>
+    <p>ctx.restore();</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>function render(){</p>
+    <p>if(!unlocked)return;</p>
+    <p>ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);</p>
+    <p>const bg=ctx.createLinearGradient(0,0,0,H);</p>
+    <p>bg.addColorStop(0,'#fffaf0');bg.addColorStop(1,'#f6e3c0');</p>
+    <p>ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);</p>
+    <p>ctx.strokeStyle='rgba(185,130,75,.12)';ctx.lineWidth=1;</p>
+    <p>for(let y=LINE+30;y&lt;H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}</p>
+    <p>const flash=danger&gt;0?(Math.sin(t*20)&gt;0?1:.4):.5;</p>
+    <p>ctx.strokeStyle=danger&gt;0?`rgba(232,67,79,${flash})`:'rgba(232,67,79,.45)';</p>
+    <p>ctx.lineWidth=danger&gt;0?3:2;ctx.setLineDash([10,8]);</p>
+    <p>ctx.beginPath();ctx.moveTo(0,LINE);ctx.lineTo(W,LINE);ctx.stroke();ctx.setLineDash([]);</p>
+    <p>if(held!=null&amp;&amp;!over){</p>
+    <p>const r=F[held].r,x=Math.min(W-r,Math.max(r,heldX));</p>
+    <p>ctx.strokeStyle='rgba(120,80,40,.25)';ctx.lineWidth=2;ctx.setLineDash([4,6]);</p>
+    <p>ctx.beginPath();ctx.moveTo(x,DROPY+r);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);</p>
+    <p>drawSprite(held,x,DROPY,0);</p>
+    <p>}</p>
+    <p>for(const b of bodies){</p>
+    <p>ctx.fillStyle='rgba(90,50,10,.12)';</p>
+    <p>ctx.beginPath();ctx.ellipse(b.x+b.r*.08,b.y+b.r*.12,b.r,b.r*.96,0,0,7);ctx.fill();</p>
+    <p>}</p>
+    <p>for(const b of bodies){</p>
+    <p>const k=t-b.born&lt;-.8?1+.25*Math.max(0,(-(t-b.born)-.8)*5):1;</p>
+    <p>drawSprite(b.type,b.x,b.y,b.a,k);</p>
+    <p>}</p>
+    <p>for(const p of pops){</p>
+    <p>const q=1-p.life/.35;</p>
+    <p>ctx.strokeStyle=p.c;ctx.globalAlpha=1-q;ctx.lineWidth=4;</p>
+    <p>for(let k=0;k&lt;8;k++){</p>
+    <p>const a=k*Math.PI/4,r1=p.r*(1+q*.6),r2=p.r*(1.15+q*.9);</p>
+    <p>
+      ctx.beginPath();ctx.moveTo(p.x+Math.cos(a)*r1,p.y+Math.sin(a)*r1);ctx.lineTo(p.x+Math.cos(a)*r2,p.y+Math.sin(a)*r2);ctx.stroke();
+    </p>
+    <p>}</p>
+    <p>ctx.globalAlpha=1;</p>
+    <p>}</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>const keys={};</p>
+    <p>let last=performance.now(),acc=0;</p>
+    <p>function loop(now){</p>
+    <p>let el=Math.min(.05,(now-last)/1000);last=now;</p>
+    <p>if(unlocked){</p>
+    <p>if(keys.ArrowLeft)heldX-=320*el;</p>
+    <p>if(keys.ArrowRight)heldX+=320*el;</p>
+    <p>heldX=Math.max(0,Math.min(W,heldX));</p>
+    <p>if(!over){acc+=el;while(acc&gt;=1/120){step(1/120);acc-=1/120;if(over)break}}</p>
+    <p>render();</p>
+    <p>}</p>
+    <p>requestAnimationFrame(loop);</p>
+    <p>}</p>
+    <p><br /></p>
+    <p>const toX=e=&gt;{const r=cv.getBoundingClientRect();return (e.clientX-r.left)/r.width*W};</p>
+    <p>cv.addEventListener('pointermove',e=&gt;{if(unlocked)heldX=toX(e)});</p>
+    <p>
+      cv.addEventListener('pointerdown',e=&gt;{if(!unlocked)return;heldX=toX(e);cv.setPointerCapture(e.pointerId)});
+    </p>
+    <p>cv.addEventListener('pointerup',e=&gt;{if(!unlocked)return;heldX=toX(e);drop()});</p>
+    <p>addEventListener('keydown',e=&gt;{</p>
+    <p>if(!unlocked)return;</p>
+    <p>if(e.key==='ArrowLeft'||e.key==='ArrowRight'){keys[e.key]=true;e.preventDefault()}</p>
+    <p>
+      if((e.key==='
+      '||e.key==='Enter')&amp;&amp;!over&amp;&amp;e.target.tagName!=='BUTTON'&amp;&amp;e.target.id!=='passcode-input'){drop();e.preventDefault()}
+    </p>
+    <p>});</p>
+    <p>addEventListener('keyup',e=&gt;{keys[e.key]=false});</p>
+    <p>$('reset').onclick=reset;</p>
+    <p>$('again').onclick=reset;</p>
+    <p>reset();</p>
+    <p>requestAnimationFrame(loop);</p>
+    <p>&lt;/script&gt;</p>
+    <p>&lt;/body&gt;</p>
+    <p>&lt;/html&gt;</p>
+    <p><br /></p>
+  </body>
+</html>
