@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ねこレストラン</title>
+<script>
+    // 合言葉を入力済みなら、最初から入力画面を出さない（ほかのページと共通）
+    try { if (localStorage.getItem('neko-unlocked') === '1') document.documentElement.classList.add('unlocked') } catch (e) {}
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ふんわりかわいい、絵本のような箱庭経営
+   IDEA: 斜め上から覗き込むドールハウス。ピンクの壁、木の床、ガーランドの灯り
+   PICTURE: アイソメトリックの店内そのものがゲーム画面。昼は芝生、夜は紺色の外
+   COLOUR/TYPE: ミルキーピンク、こげ茶の線、クリーム、ミント差し色 / M PLUS Rounded 1c
+   LAYOUT: 上にステータス、左に箱庭と店員、右にカード型のパネル。900px未満は縦積み */
+:root{color-scheme:light dark;--bgl:#fdf1ee;--bg:light-dark(var(--bgl),#221a22);--ink:light-dark(#5a3527,#f7e6e0);--sub:light-dark(#9a7466,#cdb1a8);--ol:#7a4b3a;--pink:#f3a6b8;--rose:#e8758a;--cream:light-dark(#fffaf3,#2f2530);--card:light-dark(#fff6ef,#3a2e39);--line:light-dark(#efd6cc,#4d3d49);--mint:#7cc7b2;--gold:#f6c453}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:2px solid var(--ol);border-radius:12px;min-height:38px;padding:5px 12px;background:var(--rose);color:#fff;font-weight:800;box-shadow:0 3px 0 var(--ol)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ol)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.ghost{background:var(--cream);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gate-wrap{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px 16px;background:var(--bg)}
+.unlocked #gate-wrap{display:none}
+.gate-box{width:min(420px,100%);background:var(--cream);border:3px solid var(--ol);border-radius:20px;padding:24px;box-shadow:0 6px 0 var(--ol);text-align:center}
+.gate-box h2{margin:0 0 8px;font-size:22px;font-weight:800}
+.gate-box p{margin:0 0 14px;font-size:14px;color:var(--sub)}
+.gate-box input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--ol);background:#fff;color:#5a3527;margin-bottom:12px}
+.gate-error{min-height:20px;margin:10px 0 0!important;color:#d64545!important;font-weight:800;font-size:13px!important}
+.pages{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px 10px;background:var(--bg)}
+.pages a,.pages .bgm{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:800;text-decoration:none;color:#5a3527;background:#fff8f3;border:2px solid var(--ol);box-shadow:0 2px 0 var(--ol)}
+.pages a[aria-current]{background:var(--rose);color:#fff}
+.pages .bgm[aria-pressed=true]{background:#2e7d32;color:#fff}
+.title .pages{background:none;padding:12px 0 0}
+@media(max-width:600px){.pages a,.pages .bgm{min-height:30px;padding:0 10px;font-size:12px}}
+</style>
+<div id="gate-wrap"><div class="gate-box">
+  <h2>合言葉を入力してください</h2>
+  <p>あそぶには合言葉が必要です。</p>
+  <input type="password" id="passcode-input" placeholder="合言葉を入力" autocomplete="off">
+  <button type="button" id="passcode-btn" style="width:100%">入る</button>
+  <p id="error-msg" class="gate-error"></p>
+</div></div>
+<nav class="pages" aria-label="ページ"><a href="index.html">1. はっぴーねこ</a><a href="about01.html">2. スイカ</a><a href="about02.html" aria-current="page">3. ねこレストラン</a><button type="button" id="bgmBtn" class="bgm" aria-pressed="false">♪ BGM</button></nav>
+<style>
+.top{background:var(--pink);color:#5a3527;border-bottom:3px solid var(--ol);padding:10px max(3vw,12px)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;max-width:1320px;margin:0 auto}
+.shop{font-size:22px;font-weight:800;line-height:1.1;margin-right:auto}
+.shop small{display:block;font-size:12px;font-weight:700;opacity:.8}
+.chip{background:#fff8f3;border:2px solid var(--ol);border-radius:999px;padding:3px 12px;font-weight:800;white-space:nowrap;font-size:14px;color:#5a3527}
+.chip b{color:var(--rose)}
+.ctrl{display:flex;gap:6px}.ctrl button{min-width:46px;background:#fff8f3;color:#5a3527}.ctrl button.on{background:var(--rose);color:#fff}
+.swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.sw{background:#fff;color:#5a3527;display:flex;align-items:center;gap:8px;justify-content:flex-start}.sw span{width:18px;height:18px;border-radius:50%;border:2px solid var(--ol);flex:none}.sw.on{outline:3px solid var(--ol);outline-offset:2px}
+.goal{max-width:1320px;margin:6px auto 0;font-size:13px;font-weight:700}
+</style>
+<header class="top">
+  <div class="bar">
+    <div class="shop"><span id="shopName">ねこ亭</span><small id="shopTitle">ボロ屋台 ・ 見習い店長</small></div>
+    <span class="chip" id="cDay">1日目 春 9:00</span>
+    <span class="chip">所持金 <b id="cMoney">¥500</b></span>
+    <span class="chip">評判 <b id="cRep">★1.0</b></span>
+    <span class="chip">衛生 <b id="cHyg">100%</b></span>
+    <span class="chip" id="cOnline" hidden></span>
+    <div class="ctrl"><button id="bTheme" aria-label="テーマカラー">色</button><button id="bPause" aria-label="一時停止">II</button><button id="bS1" class="on">x1</button><button id="bS2">x2</button></div>
+  </div>
+  <div class="goal" id="cGoal">目標：</div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;max-width:1320px;margin:18px auto 0;padding:0 max(3vw,12px)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.stage{border:3px solid var(--ol);border-radius:22px;overflow:hidden;position:relative;background:#bfe3a5;transition:background 2s}
+.stage.night{background:#262c52}
+.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(70,130,60,.35) 1.5px,transparent 2px);background-size:34px 30px;pointer-events:none}
+.stage.night::before{background-image:radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.6px);background-size:47px 41px}
+#scene{display:block;width:100%;height:auto;position:relative;touch-action:manipulation}
+#scene .ob{pointer-events:none}
+#scene .tl{cursor:pointer}
+#scene .pet{cursor:pointer}
+.hint2{position:absolute;left:10px;top:10px;max-width:46%;background:rgba(255,248,243,.92);border:2px solid var(--ol);border-radius:12px;padding:3px 10px;font-size:12px;font-weight:800;color:#5a3527}
+.staffbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cat{flex:1 1 150px;max-width:220px;background:var(--card);border:2px solid var(--ol);border-radius:14px;padding:6px 8px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:2px 8px;align-items:center}
+.cat .spr{width:40px;height:38px;grid-row:span 3}
+.cat .nm{font-size:13px;font-weight:800;line-height:1.2}.cat .st{font-size:11px;color:var(--sub)}
+.cat.sleep{background:light-dark(#e9ecff,#2f3352)}.cat.groom{background:light-dark(#fff3d6,#3f3626)}
+.meter{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%}
+.cat button{grid-column:span 2;min-height:30px;padding:1px 6px;font-size:12px;margin-top:3px}
+.log{margin-top:10px;font-size:13px;color:var(--sub);min-height:80px}
+.log div{padding:2px 0;border-bottom:1px dashed var(--line)}
+.log div:first-child{color:var(--ink);font-weight:800}
+</style>
+<main class="wrap">
+  <section>
+    <div class="stage" id="stage"><svg id="scene" xmlns="http://www.w3.org/2000/svg"></svg><div class="hint2" id="hint2">店員をタップでなでる ・ 毛玉をタップでそうじ</div></div>
+    <div class="staffbar" id="staffbar"></div>
+    <div class="log" id="log"></div>
+  </section>
+
+<style>
+.panel{background:var(--cream);border:3px solid var(--ol);border-radius:20px;align-self:start;overflow:hidden}
+.tabs{display:flex;overflow-x:auto;gap:4px;padding:8px 8px 0;background:var(--pink);border-bottom:3px solid var(--ol)}
+.tabs button{flex:1 0 auto;background:#fff8f3;color:#5a3527;border-radius:12px 12px 0 0;border-bottom:0;box-shadow:none;padding:8px 10px;min-height:42px;font-size:14px}
+.tabs button.on{background:var(--rose);color:#fff}
+.tabs button:active{transform:none}
+.pbody{padding:12px;max-height:calc(100vh - 150px);overflow:auto}
+@media(max-width:900px){.pbody{max-height:none}}
+.pbody h3{font-size:15px;margin:14px 0 6px}.pbody h3:first-child{margin-top:0}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:2px dotted var(--line)}
+.row .ic{width:44px;height:44px;flex:none}.row .tx{flex:1}.row .tx b{display:block}
+.row .tx small{color:var(--sub);display:block;line-height:1.35}
+.row.lock{opacity:.55}
+.price{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:800}
+input[type=range]{width:100%;accent-color:var(--rose)}
+.hint{font-size:12px;color:var(--sub);background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.ach{opacity:.4}.ach.got{opacity:1}
+.tag{display:inline-block;font-size:11px;background:var(--gold);color:#5a3527;border-radius:6px;padding:0 6px;margin-left:4px;font-weight:800}
+.shopgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fcard{background:#bfe0f0;border:2px solid var(--ol);border-radius:14px;padding:4px 4px 0;text-align:center;cursor:pointer;color:#5a3527;font:inherit;box-shadow:0 3px 0 var(--ol);min-height:0;display:block;width:100%}
+.fcard.sel{background:var(--gold)}
+.fcard svg{width:100%;height:70px;display:block}
+.fcard .fn{font-size:11px;font-weight:800;line-height:1.2;min-height:2.4em}
+.fcard .fp{background:rgba(255,255,255,.75);margin:3px -4px 0;border-radius:0 0 12px 12px;font-weight:800;font-size:13px;padding:2px}
+</style>
+  <aside class="panel">
+    <nav class="tabs" id="tabs">
+      <button data-t="staff" class="on">店員</button><button data-t="menu">メニュー</button><button data-t="furn">家具</button><button data-t="dex">図鑑</button><button data-t="ach">実績</button><button data-t="town">商店街</button>
+    </nav>
+    <div class="pbody" id="pbody"></div>
+  </aside>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(60,30,30,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.ov[hidden]{display:none}
+.box{background:var(--cream);color:var(--ink);border:3px solid var(--ol);border-radius:22px;max-width:460px;width:100%;padding:22px;box-shadow:0 8px 0 var(--ol);max-height:90vh;overflow:auto}
+.box h2{margin:0 0 8px;font-size:22px;line-height:1.2;color:var(--rose)}
+.box p{margin:6px 0}.box .btns{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.box table{width:100%;border-collapse:collapse;font-size:14px}.box td{padding:4px 0;border-bottom:1px dashed var(--line)}.box td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.title{background:#bfe3a5}
+.title .box{text-align:center;max-width:440px}
+.title .hero{width:100%;max-width:300px;height:auto;margin:0 auto;display:block}
+.title h1{font-size:40px;line-height:1.05;margin:4px 0;color:var(--rose)}
+.title input{font:inherit;font-size:16px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--ol);background:#fff;color:#5a3527;text-align:center;margin:10px 0}
+.foot{max-width:1320px;margin:18px auto 30px;padding:0 max(3vw,12px);font-size:12px;color:var(--sub)}
+</style>
+<div class="ov title" id="title">
+  <div class="box">
+    <svg class="hero" id="hero" viewBox="-150 -170 300 230"></svg>
+    <h1>ねこレストラン</h1>
+    <p>ボロ屋台から「ねこミシュラン三ツ星」をめざそう。</p>
+    <input id="nameIn" maxlength="12" value="ねこ亭" aria-label="お店の名前">
+    <div class="btns"><button id="bNew">新しくはじめる</button><button id="bCont" class="ghost" hidden>つづきから</button></div>
+    <nav class="pages" aria-label="ほかのゲーム"><a href="index.html">1. はっぴーねこ</a><a href="about01.html">2. スイカ</a></nav>
+    <p style="font-size:12px;color:var(--sub);margin-top:12px">セーブは1日の終わりに自動で行われます。同じページを開いている仲間とは「商店街」タブで交流できます。</p>
+  </div>
+</div>
+<div class="ov" id="modal" hidden><div class="box" id="mbox"></div></div>
+<p class="foot">試作版です。数値バランスは仮のものです。</p>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+
+/* ---------- データ ---------- */
+const SEASONS=['春','夏','秋','冬'];
+const SEASON_EV=['お花見シーズン','夏祭り','食欲の秋','クリスマス'];
+const R=[
+ {id:'r1',n:'なげっとチャーハン',p:180,t:3,tag:'meat'},
+ {id:'r2',n:'辛ラーメン',p:240,t:4,tag:'grain'},
+ {id:'r3',n:'ママリーガ',p:320,t:4,tag:'cheese'},
+ {id:'r4',n:'たこやき',p:360,t:4,tag:'fish'},
+ {id:'r5',n:'お好み焼き',p:420,t:5,tag:'grain'},
+ {id:'r6',n:'キンパ',p:480,t:5,tag:'fish'},
+ {id:'r7',n:'フォー',p:540,t:6,tag:'meat'},
+ {id:'r8',n:'ラグメン',p:600,t:6,tag:'grain'},
+ {id:'r9',n:'ガパオライス',p:680,t:6,tag:'meat'},
+ {id:'r10',n:'中華そば四つ葉',p:760,t:7,tag:'fish'},
+ {id:'r11',n:'バターチキンカレー',p:850,t:7,tag:'cheese'},
+ {id:'r12',n:'フィッシュ＆チップス',p:950,t:8,tag:'fish'},
+ {id:'r13',n:'牛肉炖西红柿',p:1100,t:9,tag:'meat'}];
+/* 新メニュー解放：¥1,000〜¥1,000,000 を11段階（約2倍ずつ） */
+const UNL=[1000,2000,4000,8000,16000,32000,63000,125000,250000,500000,1000000];
+const unlockCost=()=>UNL[Math.min(UNL.length-1,Math.max(0,S.unl.length-2))];
+/* 季節ごとの旬の食材：その系統の料理は満足度+8、人気アップ */
+const SEASON_TAG=['grain','fish','meat','cheese'];
+const RM=Object.fromEntries(R.map(r=>[r.id,r]));
+const TAGN={fish:'魚介',meat:'肉',grain:'麺・ごはん',cheese:'乳製品',sweet:'甘いもの'};
+const TAGC={fish:'#8fb8d8',meat:'#c9774a',grain:'#f4e2b0',cheese:'#f6cf52',sweet:'#f3a6b8'};
+const B={
+ mike:{n:'三毛',cost:11000,wage:40,cook:1.4,d:'器用：調理が速い',c:'#fffaf2',pat:'mike'},
+ chatora:{n:'茶トラ',cost:8000,wage:30,cook:1.1,drain:.55,d:'タフ：疲れにくい',c:'#f0a54a',pat:'tora'},
+ kuro:{n:'黒猫',cost:9000,wage:35,cook:1,night:1.6,d:'夜型：17時以降は1.6倍速',c:'#3a3940',pat:'',eye:'#f2c230'},
+ munch:{n:'マンチカン',cost:12000,wage:45,cook:.8,aura:6,d:'癒し：お客の満足度+6',c:'#d8c2a6',pat:''},
+ siam:{n:'シャム',cost:16000,wage:60,cook:1,vip:15,d:'気品：評論家の満足度+15',c:'#f4e6cf',pat:'siam',eye:'#4aa3df'},
+ russian:{n:'ロシアンブルー',cost:10000,wage:40,cook:.9,clean:1,d:'キレイ好き：手があくと毛玉をそうじしてくれる',c:'#9fb0c2',pat:'',eye:'#5fbf7a'},
+ persian:{n:'ペルシャ',cost:19000,wage:55,cook:.9,aura:10,hair:2,d:'もふもふ：満足度+10、毛玉は2倍',c:'#ffffff',pat:'fluff'}};
+const NAMES='タマ ミケ クロ シロ トラ モモ コテツ ハナ ソラ ムギ キナコ レオ ルナ チャチャ ゴマ ノア ココ マロン フク ベル'.split(' ');
+const F={
+ counter:{n:'カフェ席',cost:500,seat:1,bon:{},d:'ふつうの席'},
+ box:{n:'段ボール個室',cost:2000,seat:1,bon:{mouse:10,cat:8},d:'ねこ+8・ネズミが安心'},
+ kotatsu:{n:'こたつ席',cost:27000,seat:1,bon:{dog:15,_:5},d:'イヌ+15・ほか+5'},
+ tower:{n:'キャットタワー席',cost:100000,seat:1,bon:{bird:15,cat:8},d:'トリ+15・ねこ+8'},
+ bed:{n:'お昼寝ベッド',cost:7000,d:'店員の昼寝回復が3倍'},
+ plant:{n:'観葉植物',cost:5000,d:'満足度+2（5個まで）・毛玉-10%'},
+ maneki:{n:'招き猫',cost:100000,d:'来客+15%（2個まで）'}};
+const SP={
+ cat:{n:'ねこ',like:['fish','sweet'],seat:'段ボール個室',w:[60,45,40,35],body:'#a3a8ae'},
+ dog:{n:'イヌ',like:['meat'],seat:'こたつ席',w:[28,25,25,25],body:'#c88b52'},
+ bird:{n:'トリ',like:['grain','sweet'],seat:'キャットタワー席',w:[12,15,18,20],body:'#f7d44a'},
+ mouse:{n:'ネズミ',like:['cheese'],seat:'段ボール個室（ないと緊張）',w:[0,15,17,20],body:'#b4b9c0'}};
+/* 1行目(y=0)は厨房カウンター。客席は y>=1 */
+const SIZES=[[6,5],[8,7],[10,8],[12,9]],EXPCOST=[0,2000,6000,15000],CAP=[2,3,4,6];
+const CH=[
+ {n:'ボロ屋台',g:'累計売上 ¥5,000',ok:()=>S.st.total>=5000,
+  s:'路地裏の小さなお店。客席はふたつだけ。でも、焼き魚のにおいにつられて、今日も誰かがやってくる。'},
+ {n:'下町の食堂',g:'評判★3.0以上 ＋ 店舗を1回拡張',ok:()=>S.rep>=3&&S.exp>=1,
+  s:'評判が広まり、お店らしくなってきた！ネズミのお客さんも来るようになったけど、ねこの店はちょっと怖いみたい。'},
+ {n:'にゃんこビストロ',g:'グルメ評論家から★★をもらう',ok:()=>S.st.critic>=2,
+  s:'「ねこミシュラン」の覆面評論家が街を回っているらしい。清潔さと料理、そしておもてなしが鍵だ。'},
+ {n:'三ツ星への道',g:'グルメ評論家から★★★をもらう',ok:()=>S.st.critic>=3,
+  s:'あと一歩で頂点。最高の店員、最高の席、最高の一皿で評論家をうならせよう。'},
+ {n:'ねこミシュラン三ツ星店',g:'自由に経営を楽しもう',ok:()=>false,
+  s:'ついに三ツ星！小さなお店から始まった物語は、街いちばんのレストランになった。これからも、みんなのお腹と心を満たしていこう。'}];
+const ACH=[
+ {id:'first',n:'はじめてのお客さん',d:'お客を1人もてなす',ok:()=>S.st.cust>=1},
+ {id:'c100',n:'行列のできる店',d:'お客を100人もてなす',ok:()=>S.st.cust>=100},
+ {id:'s10k',n:'売上1万円',d:'累計売上¥10,000',ok:()=>S.st.total>=10000},
+ {id:'s100k',n:'売上10万円',d:'累計売上¥100,000',ok:()=>S.st.total>=100000},
+ {id:'staff5',n:'大所帯',d:'店員を5匹そろえる',ok:()=>S.staff.length>=5},
+ {id:'hair',n:'毛玉ハンター',d:'毛玉を50個そうじ',ok:()=>S.st.clean>=50},
+ {id:'pet',n:'なでなでマスター',d:'店員を100回なでる',ok:()=>S.st.pets>=100},
+ {id:'season',n:'四季めぐり',d:'すべての季節を経験',ok:()=>S.st.seasons.length>=4},
+ {id:'allsp',n:'みんなおいで',d:'すべての種族が来店',ok:()=>Object.keys(SP).every(k=>(S.st.sp[k]||0)>0)},
+ {id:'rec8',n:'レシピ研究家',d:'レシピを8種類解放',ok:()=>S.unl.length>=8},
+ {id:'claim',n:'神対応',d:'クレームを5回うまく収める',ok:()=>S.st.claimOk>=5},
+ {id:'full',n:'満席御礼',d:'6席以上が同時に満席',ok:()=>S.st.full},
+ {id:'crit1',n:'評論家に認められた',d:'評論家から★をもらう',ok:()=>S.st.critic>=1},
+ {id:'crit3',n:'三ツ星',d:'評論家から★★★をもらう',ok:()=>S.st.critic>=3}];
+const TITLES=[[0,'見習い店長'],[3,'駆け出し店長'],[6,'人気店長'],[10,'名物店長'],[13,'伝説の店長']];
+const CLAIMS=[
+ {q:'「料理にねこの毛が入ってたんだけど！」',a:[
+   ['平謝りして代金をいただかない',()=>{S.money-=200;S.rep+=.05;return['お客さんは納得して帰っていった。（-¥200 / 評判アップ）',1]}],
+   ['すぐに作り直す',()=>{S.money-=80;S.rep+=.02;S.staff.forEach(s=>s.mood-=5);return['作り直した料理に満足してくれた。店員は少しお疲れ。',1]}],
+   ['「ねこの毛は縁起物です」と言い張る',()=>Math.random()<.4?(S.rep+=.08,['大笑いして常連になってくれた！',1]):(S.rep-=.15,['火に油…。悪い口コミが広まった。',0])]]},
+ {q:'「注文してから遅すぎない？」',a:[
+   ['マタタビプリンをサービスする',()=>{S.money-=60;S.rep+=.04;return['甘いものでご機嫌が直った！',1]}],
+   ['店員を急がせる（店員の機嫌が下がる）',()=>{S.staff.forEach(s=>s.mood-=10);S.rep+=.02;return['少し早く出せた。店員は不満げ。',1]}],
+   ['「ねこの時間はゆっくりなのです」',()=>Math.random()<.5?(S.rep+=.05,['「…それもいいか」と和んでくれた。',1]):(S.rep-=.1,['怒って帰ってしまった。',0])]]},
+ {q:'「この値段、高すぎない？」',a:[
+   ['今回だけ半額にする',()=>{S.money-=150;S.rep+=.03;return['喜んでくれた。次回も来てくれそう。',1]}],
+   ['食材のこだわりを熱く語る',()=>Math.random()<.6?(S.rep+=.06,['熱意が伝わり「また来る」と言ってくれた！',1]):(S.rep-=.05,['話が長くて逆効果だった…。',0])],
+   ['にっこり聞き流す',()=>{S.rep-=.03;return['少し不満そうに帰っていった。',0]}]]},
+ {q:'「となりのイヌがうるさいんだけど！」',a:[
+   ['席を移ってもらう',()=>{S.rep+=.03;return['静かな席で落ち着いて食べてくれた。',1]}],
+   ['両方にお茶をサービス',()=>{S.money-=40;S.rep+=.05;return['いつの間にか2匹は仲良くなっていた！',1]}],
+   ['「にぎやかなのがウチの売りです」',()=>Math.random()<.4?(S.rep+=.04,['「たしかに楽しいね」と笑ってくれた。',1]):(S.rep-=.08,['むっとして帰ってしまった。',0])]]}];
+
+/* ---------- キャラクターの顔 ---------- */
+const OL='#7a4b3a',SK=`stroke="${OL}" stroke-width="1.3" stroke-linejoin="round"`;
+const cache=new Map();
+function catSVG(c,pat,eye,closed,extra=''){
+  const k=[c,pat,eye,closed,extra].join('|');if(cache.has(k))return cache.get(k);
+  let p='';
+  if(pat==='mike')p='<path d="M14 24 Q20 12 30 18 Q24 28 14 30Z" fill="#f0a54a"/><path d="M38 16 Q48 12 50 26 Q42 26 38 16Z" fill="#3a3940"/>';
+  if(pat==='tora')p='<path d="M24 15 l2 7 M30 14 v8 M36 15 l-2 7" stroke="#c97a24" stroke-width="2.5" stroke-linecap="round"/>';
+  if(pat==='siam')p='<ellipse cx="30" cy="38" rx="11" ry="9" fill="#6b4a33"/><path d="M10 22 L14 4 L26 16Z M50 22 L46 4 L34 16Z" fill="#6b4a33"/>';
+  if(pat==='fluff')p='<path d="M8 36 l-5 3 l5 1 M52 36 l5 3 l-5 1 M10 44 l-4 4 l6 -1 M50 44 l4 4 l-6 -1" stroke="#e6e6e6" stroke-width="3" stroke-linecap="round"/>';
+  const e=eye||'#4a2a1e';
+  const eyes=closed?'<path d="M18 32 q4 3 8 0 M34 32 q4 3 8 0" stroke="#4a2a1e" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
+    :`<ellipse cx="22" cy="31" rx="3.6" ry="4.4" fill="${e}"/><ellipse cx="38" cy="31" rx="3.6" ry="4.4" fill="${e}"/><circle cx="23" cy="29.5" r="1.3" fill="#fff"/><circle cx="39" cy="29.5" r="1.3" fill="#fff"/>${eye?'<circle cx="22" cy="31.5" r="1.6" fill="#1a1a1a"/><circle cx="38" cy="31.5" r="1.6" fill="#1a1a1a"/>':''}`;
+  const s=`<svg viewBox="0 0 60 56" class="spr"><path d="M10 24 L14 4 L27 16Z M50 24 L46 4 L33 16Z" fill="${c}" ${SK}/><path d="M14 18 L15 9 L21 15Z M46 18 L45 9 L39 15Z" fill="#f5a3b0"/><ellipse cx="30" cy="32" rx="22" ry="19" fill="${c}" ${SK}/>${p}${eyes}<ellipse cx="16" cy="38" rx="4" ry="2.4" fill="#f7a8b4" opacity=".7"/><ellipse cx="44" cy="38" rx="4" ry="2.4" fill="#f7a8b4" opacity=".7"/><path d="M28 36.5 h4 l-2 2.4Z" fill="#e8798b"/><path d="M26 40.5 q2 2 4 0 q2 2 4 0" stroke="#4a2a1e" stroke-width="1.4" fill="none"/>${extra}</svg>`;
+  cache.set(k,s);return s}
+function custSVG(sp,vip){
+  const k='c'+sp+vip;if(cache.has(k))return cache.get(k);let s;
+  if(sp==='cat')s=catSVG('#a3a8ae','tora','',false,vip?'<circle cx="38" cy="31" r="7" fill="none" stroke="#c9a227" stroke-width="2"/><path d="M38 38 l4 14" stroke="#c9a227" stroke-width="1"/>':'').replace('class="spr"','class="cu"');
+  if(sp==='dog')s=`<svg viewBox="0 0 60 56" class="cu"><ellipse cx="30" cy="31" rx="20" ry="19" fill="#c88b52" ${SK}/><ellipse cx="11" cy="30" rx="7" ry="14" fill="#8a5a30" transform="rotate(15 11 30)" ${SK}/><ellipse cx="49" cy="30" rx="7" ry="14" fill="#8a5a30" transform="rotate(-15 49 30)" ${SK}/><ellipse cx="30" cy="40" rx="11" ry="8" fill="#f1d7b5"/><circle cx="23" cy="29" r="3.2" fill="#4a2a1e"/><circle cx="37" cy="29" r="3.2" fill="#4a2a1e"/><ellipse cx="30" cy="36" rx="4.5" ry="3.2" fill="#4a2a1e"/><path d="M30 39 v3 M27 44 q3 3 6 0" stroke="#4a2a1e" stroke-width="1.4" fill="none"/></svg>`;
+  if(sp==='bird')s=`<svg viewBox="0 0 60 56" class="cu"><path d="M27 12 q3 -9 6 0" fill="#e0a21b" ${SK}/><circle cx="30" cy="31" r="20" fill="#f7d44a" ${SK}/><ellipse cx="18" cy="37" rx="5" ry="3" fill="#f4a0a0"/><ellipse cx="42" cy="37" rx="5" ry="3" fill="#f4a0a0"/><circle cx="22" cy="28" r="3" fill="#4a2a1e"/><circle cx="38" cy="28" r="3" fill="#4a2a1e"/><path d="M25 33 h10 l-5 7Z" fill="#f08a24" ${SK}/></svg>`;
+  if(sp==='mouse')s=`<svg viewBox="0 0 60 56" class="cu"><circle cx="13" cy="16" r="11" fill="#9ea3ab" ${SK}/><circle cx="47" cy="16" r="11" fill="#9ea3ab" ${SK}/><circle cx="13" cy="16" r="6.5" fill="#f3b3bf"/><circle cx="47" cy="16" r="6.5" fill="#f3b3bf"/><ellipse cx="30" cy="34" rx="17" ry="16" fill="#b4b9c0" ${SK}/><circle cx="23" cy="31" r="2.8" fill="#4a2a1e"/><circle cx="37" cy="31" r="2.8" fill="#4a2a1e"/><circle cx="30" cy="40" r="3" fill="#e8798b"/></svg>`;
+  cache.set(k,s);return s}
+
+/* ---------- アイソメトリック描画 ---------- */
+const TW=64,TH=32,WH=124;let OX=0,OY=0;
+const P=(x,y,z=0)=>[(x-y)*TW/2+OX,(x+y)*TH/2-z+OY];
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const poly=(a,fill,ex='')=>`<polygon points="${pts(a)}" fill="${fill}" ${ex||SK}/>`;
+function box(cx,cy,hw,hd,z,h,top,l,r){const x0=cx-hw,x1=cx+hw,y0=cy-hd,y1=cy+hd;
+  return poly([P(x0,y1,z),P(x1,y1,z),P(x1,y1,z+h),P(x0,y1,z+h)],l)+poly([P(x1,y0,z),P(x1,y1,z),P(x1,y1,z+h),P(x1,y0,z+h)],r)+poly([P(x0,y0,z+h),P(x1,y0,z+h),P(x1,y1,z+h),P(x0,y1,z+h)],top)}
+function cyl(cx,cy,r,z,h,side,top){const [a,b]=P(cx,cy,z),[c,d]=P(cx,cy,z+h),rx=r*TW*.707,ry=r*TH*.707;
+  return `<path d="M${a-rx},${b} A${rx},${ry} 0 0 0 ${a+rx},${b} L${c+rx},${d} L${c-rx},${d}Z" fill="${side}" ${SK}/><ellipse cx="${c}" cy="${d}" rx="${rx}" ry="${ry}" fill="${top}" ${SK}/>`}
+const shadow=(cx,cy,r)=>{const [a,b]=P(cx,cy);return `<ellipse cx="${a}" cy="${b}" rx="${r*TW*.707}" ry="${r*TH*.707}" fill="rgba(90,50,40,.16)"/>`};
+const nest=(svg,x,y,w,h)=>svg.replace(/<svg viewBox="([^"]+)"[^>]*>/,`<svg x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="$1" overflow="visible">`);
+function chr(px,py,z,head,body,o={}){
+  const [x,y]=P(px,py,z),s=o.s||1;let g='';
+  if(!z)g+=`<ellipse cx="${x}" cy="${y}" rx="${13*s}" ry="${5*s}" fill="rgba(90,50,40,.16)"/>`;
+  if(o.tail)g+=`<path d="M${x+9*s},${y-6*s} q${14*s},${-2*s} ${10*s},${-18*s}" stroke="${OL}" stroke-width="${6.5*s}" fill="none" stroke-linecap="round"/><path d="M${x+9*s},${y-6*s} q${14*s},${-2*s} ${10*s},${-18*s}" stroke="${body}" stroke-width="${4*s}" fill="none" stroke-linecap="round"/>`;
+  g+=`<ellipse cx="${x}" cy="${y-12*s}" rx="${12.5*s}" ry="${12.5*s}" fill="${body}" ${SK}/>`;
+  if(o.apron)g+=`<path d="M${x-7*s},${y-19*s} h${14*s} v${11*s} q${-7*s},${5*s} ${-14*s},0Z" fill="#fff" ${SK}/>`;
+  g+=`<ellipse cx="${x-5*s}" cy="${y-2*s}" rx="${4*s}" ry="${2.6*s}" fill="${body}" ${SK}/><ellipse cx="${x+5*s}" cy="${y-2*s}" rx="${4*s}" ry="${2.6*s}" fill="${body}" ${SK}/>`;
+  if(o.paw)g+=`<ellipse cx="${x+15*s}" cy="${y-34*s}" rx="${4.5*s}" ry="${6*s}" fill="${body}" ${SK}/>`;
+  g+=nest(head,x-19*s,y-52*s,38*s,35.5*s);
+  if(o.hat)g+=`<path d="M${x-8*s},${y-47*s} q${-7*s},${-9*s} ${2*s},${-12*s} q${6*s},${-8*s} ${12*s},0 q${8*s},${3*s} ${2*s},${12*s}Z" fill="#fff" ${SK}/>`;
+  if(o.zz)g+=`<text x="${x+16*s}" y="${y-48*s}" font-size="12" font-weight="800" fill="#7b8cde">Zz</text>`;
+  return g}
+function bubble(x,y,txt,vip,prog){
+  const w=txt.length*10.5+16,h=prog!=null?24:19;
+  return `<g><rect x="${x-w/2}" y="${y-h}" width="${w}" height="${h}" rx="9" fill="${vip?'#f6c453':'#fffaf3'}" ${SK}/><path d="M${x-4},${y-.5} l4,6 l4,-6" fill="${vip?'#f6c453':'#fffaf3'}" ${SK}/><text x="${x}" y="${y-h+13.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#5a3527">${esc(txt)}</text>${prog!=null?`<rect x="${x-w/2+6}" y="${y-7}" width="${w-12}" height="4" rx="2" fill="#efd6cc"/><rect x="${x-w/2+6}" y="${y-7}" width="${(w-12)*prog}" height="4" rx="2" fill="#7cc7b2"/>`:''}</g>`}
+
+/* 家具（客 c が座っていればその場で描く） */
+function drawFurn(f,c,eat){
+  const cx=f.x+.5,cy=f.y+.5;let g=shadow(cx,cy,.36),hd='',hy=0;
+  const sit=(px,py,z,s)=>{if(!c)return'';const sp=SP[c.sp];hy=P(px,py,z)[1]-56*s;hd=P(px,py,z)[0];return chr(px,py,z,custSVG(c.sp,c.vip),sp.body,{s,tail:c.sp==='cat'})};
+  const plate=(px,py,z)=>{if(!c||!eat)return'';const [a,b]=P(px,py,z);return `<ellipse cx="${a}" cy="${b}" rx="9" ry="4.5" fill="#fff" ${SK}/><ellipse cx="${a}" cy="${b-2}" rx="5" ry="3" fill="${TAGC[RM[c.dish].tag]}"/>`};
+  if(f.id==='counter'){g+=cyl(cx-.2,cy-.2,.13,0,12,'#e8758a','#f3a6b8')+sit(cx-.2,cy-.2,12,.9)+cyl(cx+.14,cy+.14,.04,0,22,'#fff','#fff')+cyl(cx+.14,cy+.14,.27,22,4,'#c99a6b','#fff1dc')+plate(cx+.14,cy+.14,26)}
+  if(f.id==='kotatsu'){g+=sit(cx-.22,cy-.22,0,.95)+box(cx+.06,cy+.06,.34,.34,0,14,'#f6b26b','#e8885a','#f09c62')+box(cx+.06,cy+.06,.39,.39,14,4,'#d9a26c','#b9814f','#c98f5a');
+    if(!c||!eat){const [a,b]=P(cx+.2,cy-.05,18);g+=`<circle cx="${a}" cy="${b-3}" r="4.5" fill="#f39a2c" ${SK}/><circle cx="${a+8}" cy="${b+1}" r="4" fill="#f39a2c" ${SK}/>`}g+=plate(cx+.06,cy+.12,18)}
+  if(f.id==='tower'){g+=box(cx,cy,.38,.38,0,6,'#f3e0c4','#d8bf9b','#e6cfac')+cyl(cx-.18,cy+.12,.07,6,26,'#e9d6b6','#e9d6b6')+cyl(cx-.18,cy+.12,.2,30,5,'#7cc7b2','#a9e0d0')+cyl(cx+.08,cy-.08,.07,6,50,'#e9d6b6','#e9d6b6')+cyl(cx+.08,cy-.08,.27,54,5,'#7cc7b2','#a9e0d0')+sit(cx+.08,cy-.08,59,.85);
+    const [a,b]=P(cx-.18,cy+.12,30);g+=`<path d="M${a+10},${b} v14" stroke="${OL}"/><circle cx="${a+10}" cy="${b+17}" r="4" fill="#f3a6b8" ${SK}/>`}
+  if(f.id==='box'){const x0=cx-.33,x1=cx+.33,y0=cy-.33,y1=cy+.33,h=20;
+    g+=poly([P(x0,y0,0),P(x0,y1,0),P(x0,y1,h),P(x0,y0,h)],'#b98450')+poly([P(x0,y0,0),P(x1,y0,0),P(x1,y0,h),P(x0,y0,h)],'#a8763f')+poly([P(x0,y0,0),P(x1,y0,0),P(x1,y1,0),P(x0,y1,0)],'#9c6c38');
+    g+=sit(cx,cy,3,.85);
+    g+=poly([P(x0,y1,0),P(x1,y1,0),P(x1,y1,h),P(x0,y1,h)],'#d6a46c')+poly([P(x1,y0,0),P(x1,y1,0),P(x1,y1,h),P(x1,y0,h)],'#c8955a')+poly([P(x0,y1,h),P(x1,y1,h),P(x1+.12,y1+.12,h+10),P(x0+.12,y1+.12,h+10)],'#e4b67f')+poly([P(x1,y0,h),P(x1,y1,h),P(x1+.14,y1-.05,h+12),P(x1+.14,y0-.05,h+12)],'#ddb078');
+    const [a,b]=P(cx+.05,y1,10);g+=`<path d="M${a-12},${b-3} q12 6 24 0" stroke="#a8763f" stroke-width="2" fill="none"/>`}
+  if(f.id==='bed'){g+=cyl(cx,cy,.38,0,9,'#a9b4ec','#c9d0f5');const [a,b]=P(cx,cy,9);g+=`<ellipse cx="${a}" cy="${b}" rx="${.27*TW*.707}" ry="${.27*TH*.707}" fill="#eef0ff" ${SK}/><path d="M${a-6},${b-2} l2,-4 l2,4 l4,0 l-3,3 l1,4 l-4,-2 l-4,2 l1,-4 l-3,-3Z" fill="#f6c453"/>`}
+  if(f.id==='plant'){g+=cyl(cx,cy,.17,0,18,'#d9825a','#b86a45');const [a,b]=P(cx,cy,18);
+    g+=`<g ${SK}><ellipse cx="${a-10}" cy="${b-14}" rx="7" ry="13" fill="#6dbb7b" transform="rotate(-30 ${a-10} ${b-14})"/><ellipse cx="${a+10}" cy="${b-14}" rx="7" ry="13" fill="#5aa86a" transform="rotate(30 ${a+10} ${b-14})"/><ellipse cx="${a}" cy="${b-22}" rx="7" ry="15" fill="#7ccf8a"/><ellipse cx="${a-4}" cy="${b-6}" rx="6" ry="9" fill="#5aa86a" transform="rotate(-60 ${a-4} ${b-6})"/></g>`}
+  if(f.id==='maneki'){g+=box(cx,cy,.22,.22,0,12,'#e8758a','#c95a6e','#d9687c')+chr(cx,cy,12,catSVG('#ffffff','','',true),'#ffffff',{s:.85,paw:1});const [a,b]=P(cx,cy,12);g+=`<rect x="${a-6}" y="${b-20}" width="12" height="3" rx="1.5" fill="#e8758a"/><circle cx="${a}" cy="${b-15}" r="2.6" fill="#f6c453" ${SK}/>`}
+  return {g,hx:hd,hy}}
+
+function furnIcon(id){const ox=OX,oy=OY;OX=0;OY=0;
+  const t=poly([P(-.5,-.5),P(.5,-.5),P(.5,.5),P(-.5,.5)],'#fdf1e3');const s=drawFurn({x:-.5,y:-.5,id},null,false).g;OX=ox;OY=oy;
+  return `<svg viewBox="-44 -84 88 112">${t}${s}</svg>`}
+const HAIRB=(x,y)=>{const [a,b]=P(x,y);return `<g class="ob"><ellipse cx="${a}" cy="${b+2}" rx="10" ry="4" fill="rgba(90,50,40,.15)"/><circle cx="${a}" cy="${b-5}" r="8.5" fill="#e8e0d4" ${SK}/><path d="M${a-6},${b-7} q6,-6 12,1 M${a-5},${b-2} q5,3 10,-1" stroke="#a89c8c" stroke-width="1.3" fill="none"/></g>`};
+
+/* ---------- テーマカラー ---------- */
+const THEMES={
+ yellow:{n:'イエロー',m:'#f7d77a',ac:'#d99a1e',wa:'#fdf0c2',wb:'#f8e3a0',mb:'#e8bd52',rug:'#fbe29a',cp:'#fbe7b0',bg:'#fffaeb',fl:['#f5e2b8','#faefd2','#e3c88e','#ecd6a6'],fs:['#e8d09a','#dabd80']},
+ lightblue:{n:'ライトブルー',m:'#a9d6f0',ac:'#3f93c8',wa:'#dff0fb',wb:'#cbe6f6',mb:'#8cc3e6',rug:'#bfe2f5',cp:'#cfe9f8',bg:'#f1f8fd',fl:['#d6e8f2','#e6f2f8','#b5d0e0','#c6dcea'],fs:['#b9d3e3','#a6c2d6']},
+ red:{n:'レッド',m:'#ec8a7f',ac:'#cc4336',wa:'#fbd6cf',wb:'#f5c0b6',mb:'#dc7266',rug:'#f3a99f',cp:'#f6c2ba',bg:'#fdf2f0',fl:['#f2d2c8','#f8e2da','#ddb1a4','#e8c2b6'],fs:['#e3b3a6','#d39c8e']},
+ pink:{n:'ピンク',m:'#f3a6b8',ac:'#e8758a',wa:'#fbd3dc',wb:'#f6c0cd',mb:'#e994a8',rug:'#f7b9c7',cp:'#f7c8d2',bg:'#fdf1ee',fl:['#f6dccf','#fae8de','#e6c3b3','#eccfc1'],fs:['#e9c6b4','#dcb29e']},
+ lavender:{n:'ラベンダー',m:'#c9b6ea',ac:'#8a66c7',wa:'#ece3fa',wb:'#ddd0f3',mb:'#b39fe0',rug:'#d6c8f2',cp:'#e2d8f7',bg:'#f7f3fd',fl:['#e2d8f0','#eee7f7','#c7b8e0','#d4c8e8'],fs:['#cdbfe3','#b9aad6']},
+ green:{n:'グリーン',m:'#a8d8a6',ac:'#4a9a52',wa:'#e2f3df',wb:'#cfe9cb',mb:'#8cc58a',rug:'#bfe3bc',cp:'#d3ecd0',bg:'#f2faf1',fl:['#d9ead2','#e7f3e1','#b8d4ad','#c8dfbe'],fs:['#bfd8b4','#a9c79d']},
+ gray:{n:'グレー',m:'#c3c3c8',ac:'#6a6a75',wa:'#ececee',wb:'#dcdce0',mb:'#acacb3',rug:'#d3d3d8',cp:'#e0e0e4',bg:'#f6f6f7',fl:['#dedede','#ebebeb','#c4c4c7','#d2d2d5'],fs:['#c9c9cc','#b5b5b9']}};
+let theme='pink';try{theme=localStorage.getItem('nekoresto-theme')||'pink'}catch(e){}
+function applyTheme(k){if(!THEMES[k])k='pink';theme=k;const T=THEMES[k],r=document.documentElement.style;
+  r.setProperty('--pink',T.m);r.setProperty('--rose',T.ac);r.setProperty('--bgl',T.bg);
+  try{localStorage.setItem('nekoresto-theme',k)}catch(e){}if(S)S.theme=k}
+function themePicker(){showModal('テーマカラー','<p style="font-size:13px;color:var(--sub)">お店と画面の色を選べます。</p><div class="swatches">'+Object.entries(THEMES).map(([k,t])=>`<button class="sw ${k===theme?'on':''}" data-th="${k}" style="background:${t.m}"><span style="background:${t.ac}"></span>${t.n}</button>`).join('')+'</div>',[{l:'とじる'}]);
+  document.querySelectorAll('#mbox .sw').forEach(b=>b.onclick=()=>{applyTheme(b.dataset.th);document.querySelectorAll('#mbox .sw').forEach(x=>x.classList.toggle('on',x===b))})}
+/* ---------- 状態 ---------- */
+let movingMode=false,movingF=null,S=null,cust=[],pops=[],spawnAcc=0,speed=1,paused=true,modal=false,uid=1,tab='staff',placing=null,removing=false,critSpawned=false,claimDone=false,lastPresence='';
+applyTheme(theme);
+function mkStaff(breed,lv){return{id:uid++,name:rnd(NAMES),breed,lv,xp:0,mood:80,sta:100,state:'idle',t:0,pet:0}}
+function newState(name){return{v:3,name,money:500,day:1,clock:540,rep:1,chap:0,exp:0,
+  furn:[{x:1,y:2,id:'counter'},{x:2,y:2,id:'counter'}],staff:[Object.assign(mkStaff('chatora',1),{name:'タマ'})],
+  rec:Object.fromEntries(R.map(r=>[r.id,{on:true,p:1,n:0}])),unl:['r1','r2'],hair:[],cand:[],
+  st:{cust:0,total:0,pets:0,clean:0,claimOk:0,critic:0,seasons:[],sp:{},full:false},ach:[],today:{cust:0,sales:0,lost:0,cost:0},
+  criticAt:0,claimAt:0,cheerUntil:0,savedAt:0}}
+const season=()=>Math.floor((S.day-1)/5)%4;
+const size=()=>SIZES[S.exp];
+const count=id=>S.furn.filter(f=>f.id===id).length;
+const night=()=>S.clock>=1020;
+const active=()=>R.filter(r=>S.rec[r.id].on&&S.unl.includes(r.id));
+const hyg=()=>clamp(100-S.hair.length*9,0,100);
+const priceF=p=>clamp(1.5-.5*p,.5,1.25);
+function rate(){
+  const a=active();if(!a.length)return 0;
+  const pf=a.reduce((s,r)=>s+priceF(S.rec[r.id].p),0)/a.length;
+  const h=S.clock/60,rush=(h>=12&&h<14)||(h>=18&&h<20)?1.4:1;
+  return .1*(.5+S.rep*.35)*pf*(1+.15*Math.min(2,count('maneki')))*1.2*(Date.now()<S.cheerUntil?1.3:1)*rush}
+function aura(){return S.staff.reduce((s,c)=>s+(c.mood>40&&c.state!=='sleep'?(B[c.breed].aura||0):0),0)}
+
+/* ---------- ログ・モーダル ---------- */
+function log(t){const el=$('#log'),d=document.createElement('div');d.textContent=t;el.prepend(d);while(el.children.length>6)el.lastChild.remove()}
+const mq=[];
+function showModal(title,html,btns){
+  if(modal){mq.push([title,html,btns]);return}
+  modal=true;const b=$('#mbox');
+  b.innerHTML=`<h2>${esc(title)}</h2>${html}<div class="btns">${btns.map((x,i)=>`<button data-i="${i}" class="${x.ghost?'ghost':''}">${esc(x.l)}</button>`).join('')}</div>`;
+  $('#modal').hidden=false;
+  b.querySelectorAll('.btns button').forEach(el=>el.onclick=()=>{$('#modal').hidden=true;modal=false;const f=btns[+el.dataset.i].f;if(f)f();if(!modal&&mq.length)showModal(...mq.shift())})}
+
+/* ---------- お客 ---------- */
+/* 歩行：グリッド上の最短経路（家具はよける）。y=0 は厨房で、右端の列だけ通路 */
+function bfs(sx,sy,tx,ty,staff){
+  const [w,h]=size(),ok=(x,y)=>{if(x<0||y<0||x>=w||y>=h)return false;if(x===tx&&y===ty)return true;if(y===0)return staff&&x===w-1;return !S.furn.some(f=>f.x===x&&f.y===y)};
+  const prev=new Map([[sx+','+sy,null]]),q=[[sx,sy]];
+  while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty){const out=[];let k=x+','+y;while(k){const [a,b]=k.split(',').map(Number);out.unshift([a+.5,b+.5]);k=prev.get(k)}return out}
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!prev.has(k)&&ok(nx,ny)){prev.set(k,x+','+y);q.push([nx,ny])}}}
+  return null}
+function stepPath(o,dt,spd){let d=spd*dt;o.wt=(o.wt||0)+dt;
+  while(d>0&&o.path.length){const [tx,ty]=o.path[0],dx=tx-o.px,dy=ty-o.py,L=Math.hypot(dx,dy);
+    if(Math.abs(dx-dy)>.02)o.face=dx-dy<0?-1:1;
+    if(L<=d){o.px=tx;o.py=ty;o.path.shift();d-=L}else{o.px+=dx/L*d;o.py+=dy/L*d;d=0}}
+  return !o.path.length}
+const home=s=>[S.staff.indexOf(s)+.5,.2];
+function leave(c){
+  if(!c.seat){c.state='gone';return}
+  const [w,h]=size(),f=c.seat;c.px=f.x+.5;c.py=f.y+.5;
+  c.path=(bfs(f.x,f.y,w-1,h-1)||[[w-.5,h-.5]]).concat([[w+.62,h-.55],[w+1.4,h-.2]]);c.seat=null;c.state='exit'}
+function startReturn(s){
+  const [w]=size(),tx=clamp(Math.floor(s.px),0,w-1),ty=clamp(Math.floor(s.py),0,size()[1]-1);
+  s.path=(bfs(tx,ty,w-1,0,true)||[[w-.5,.5]]).concat([[w-.5,.2],home(s)]);s.state='return';s.target=null}
+function freeSeats(){const [w,h]=size();return S.furn.filter(f=>F[f.id].seat&&f.x<w&&f.y<h&&!cust.some(c=>c.seat===f)&&bfs(w-1,h-1,f.x,f.y))}
+/* 家具を置いても通り道が残るか：入口(右手前)と厨房の出入口(右奥)がつながり、全ての席とベッドの隣まで行けること */
+function canPlace(x,y){
+  const [w,h]=size(),E=[w-1,h-1],K=[w-1,1];
+  if(y<1||x>=w||y>=h)return false;
+  if((x===E[0]&&y===E[1])||(x===K[0]&&y===K[1]))return false;
+  const fu=S.furn.concat([{x,y,id:placing||(movingF&&movingF.id)||'plant'}]),blocked=(a,b)=>fu.some(f=>f.x===a&&f.y===b);
+  if(blocked(E[0],E[1])||blocked(K[0],K[1]))return false;
+  const seen=new Set([E.join()]),q=[E];
+  while(q.length){const [a,b]=q.shift();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const na=a+dx,nb=b+dy,k=na+','+nb;if(na<0||nb<1||na>=w||nb>=h||seen.has(k)||blocked(na,nb))continue;seen.add(k);q.push([na,nb])}}
+  if(!seen.has(K.join()))return false;
+  return fu.filter(f=>f.x<w&&f.y<h&&(F[f.id].seat||f.id==='bed')).every(f=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen.has((f.x+dx)+','+(f.y+dy))))}
+function spawn(vip){
+  const q=cust.filter(c=>c.state==='queue').length;if(q>=4&&!vip){S.today.lost++;S.rep-=.01;return}
+  const ch=Math.min(S.chap,3),keys=Object.keys(SP),w=keys.map(k=>SP[k].w[ch]);
+  let r=Math.random()*w.reduce((a,b)=>a+b),sp=keys[0];for(let i=0;i<keys.length;i++){r-=w[i];if(r<=0){sp=keys[i];break}}
+  if(vip)sp='cat';
+  const c={id:uid++,sp,vip:!!vip,state:'queue',seat:null,t:0,wait:0,dish:null,cook:null,prog:0};
+  vip?cust.unshift(c):cust.push(c);
+  if(vip)log('…なにやら只者ではないお客さんが来店した。評論家かも？')}
+function seatScore(f,sp){const b=F[f.id].bon;return (b[sp]??b._??0)}
+function seat(c){
+  const fs=freeSeats();if(!fs.length)return;
+  fs.sort((a,b)=>seatScore(b,c.sp)-seatScore(a,c.sp));c.seat=fs[0];
+  const a=active();if(!a.length){c.state='gone';c.seat=null;return}
+  const ws=a.map(r=>(1+(SP[c.sp].like.includes(r.tag)?3:0)+(r.tag===SEASON_TAG[season()]?1.5:0))*priceF(S.rec[r.id].p));
+  let x=Math.random()*ws.reduce((p,q)=>p+q);c.dish=a[a.length-1].id;
+  for(let i=0;i<a.length;i++){x-=ws[i];if(x<=0){c.dish=a[i].id;break}}
+  const [w,h]=size(),f=c.seat;c.px=w+.62;c.py=h-.55;c.path=bfs(w-1,h-1,f.x,f.y)||[[f.x+.5,f.y+.5]];
+  c.state='walk';c.wait=0;S.st.sp[c.sp]=(S.st.sp[c.sp]||0)+1;
+  const seated=cust.filter(k=>k.seat).length;if(seated>=6&&!freeSeats().length)S.st.full=true}
+function finish(c){
+  const r=RM[c.dish],p=S.rec[r.id].p,pr=r.p*p;
+  let sat=60+seatScore(c.seat,c.sp)+aura()+Math.min(5,count('plant'))*2+(SP[c.sp].like.includes(r.tag)?12:0)+(r.tag===SEASON_TAG[season()]?8:0)
+    -Math.max(0,c.wait-8)*1.5-(p>1?(p-1)*30:-(1-p)*10)-(100-hyg())*(c.vip?.6:.3)+(Math.random()*10-5);
+  if(c.sp==='mouse'&&c.seat.id!=='box')sat-=15;
+  if(c.vip)sat+=S.staff.some(s=>B[s.breed].vip)?15:0;
+  sat=clamp(sat,0,100);
+  const tip=sat>=85?pr*.2:0,pay=pr+tip;
+  S.money+=pay;S.today.sales+=pay;S.today.cust++;S.st.cust++;S.st.total+=pay;S.today.cost+=r.p*.3;S.money-=r.p*.3;S.rec[r.id].n++;
+  S.rep=clamp(S.rep+(sat/20-S.rep)*.03,0,5);
+  pop(c.seat,(tip?'チップ ':'')+'+'+yen(pay),sat<45);
+  if(c.vip){
+    const st=sat>=88?3:sat>=74?2:sat>=60?1:0;S.st.critic=Math.max(S.st.critic,st);S.rep=clamp(S.rep+(st-1)*.15,0,5);
+    setTimeout(()=>showModal('ねこミシュラン評価',`<p style="font-size:34px;text-align:center;color:var(--gold);margin:4px 0">${stars(st)}</p><p>満足度 ${Math.round(sat)} / 100</p><p>${st>=3?'「文句なしの三ツ星。また必ず来よう。」':st>=2?'「すばらしい。あと少しの工夫で頂点だ。」':st>=1?'「悪くない。清潔さと席にもっと気配りを。」':'「残念ながら星は付けられない。」'}</p>`,[{l:'がんばるぞ'}]),300)}
+  leave(c)}
+function pop(f,t,bad){if(f)pops.push({x:f.x,y:f.y,t,bad,life:1.4})}
+
+/* ---------- 店員 ---------- */
+function staffSpeed(s){const b=B[s.breed];return b.cook*(1+.1*(s.lv-1))*(night()&&b.night?b.night:1)*(s.mood<30?.7:1)}
+function staffTick(s,dt){
+  const b=B[s.breed],beds=count('bed');
+  if(s.pet>0)s.pet-=dt;
+  if(s.state==='sleep'){s.sta=Math.min(100,s.sta+(beds?6:2)*dt);s.t-=dt;if(s.t<=0&&s.sta>=(beds?90:60))wake(s);return}
+  if(s.state==='groom'){s.t-=dt;if(s.t<=0)s.state='idle';return}
+  if(s.state==='serve'){
+    const c=cust.find(k=>k.id===s.target&&k.state==='serving');
+    if(!c){startReturn(s);return}
+    s.sta-=.3*dt;
+    if(stepPath(s,dt,2.6)){c.state='eat';c.t=4;s.xp++;
+      if(s.xp>=s.lv*10&&s.lv<10){s.xp=0;s.lv++;log(s.name+'がレベル'+s.lv+'になった！')}
+      startReturn(s)}
+    return}
+  if(s.state==='return'){if(stepPath(s,dt,2.6)){s.state='idle';[s.px,s.py]=home(s)}return}
+  if(s.state==='clean'){
+    const hi=S.hair.findIndex(q=>q.x===s.target.x&&q.y===s.target.y);
+    if(hi<0&&!(s.t>0)){startReturn(s);return}
+    if(s.t>0){s.t-=dt;if(s.t<=0){const k=S.hair.findIndex(q=>q.x===s.target.x&&q.y===s.target.y);if(k>=0){S.hair.splice(k,1);S.st.clean++;pop(s.target,'ピカピカ！')}startReturn(s)}return}
+    s.sta-=.3*dt;if(stepPath(s,dt,2.6))s.t=.8;return}
+  const whim=(.003+(100-s.mood)/100*.012)*dt;
+  if(Math.random()<whim){
+    const c=cust.find(k=>k.cook===s.id);if(c){c.cook=null}
+    if(Math.random()<.5){s.state='groom';s.t=5;log(s.name+'が毛づくろいを始めた…')}else{sleep(s,8);log(s.name+'が急に寝てしまった！なでるかおやつで起こそう')}
+    return}
+  [s.px,s.py]=home(s);
+  if(s.state==='cook'){
+    const c=cust.find(k=>k.cook===s.id);if(!c){s.state='idle';return}
+    c.prog+=staffSpeed(s)*dt;s.sta-=1.2*(b.drain||1)*dt;s.mood-=.25*dt;
+    if(c.prog>=RM[c.dish].t){c.state='serving';c.cook=null;
+      const [w]=size(),f=c.seat,p=bfs(w-1,0,f.x,f.y,true);
+      [s.px,s.py]=home(s);s.target=c.id;s.state='serve';
+      if(p&&p.length>1){const a=p[p.length-2],b=p[p.length-1];p[p.length-1]=[a[0]+(b[0]-a[0])*.5,a[1]+(b[1]-a[1])*.5]}
+      s.path=[[w-.5,.2]].concat(p||[[f.x+.5,f.y+.1]]);return}
+    if(s.sta<=0){if(c.cook===s.id)c.cook=null;sleep(s,6);log(s.name+'はつかれて眠ってしまった')}
+    return}
+  s.sta=Math.min(100,s.sta+.6*dt);s.mood=Math.min(100,s.mood+.15*dt);
+  const o=cust.find(k=>k.state==='order'&&!k.cook);
+  if(b.clean&&S.hair.length&&s.sta>10&&(!o||hyg()<70)){
+    const taken=S.staff.filter(k=>k.state==='clean'&&k.target).map(k=>k.target.x+','+k.target.y);
+    const [w]=size(),hs=S.hair.filter(q=>!taken.includes(q.x+','+q.y)).sort((a,c)=>(a.x+a.y)-(c.x+c.y));
+    for(const q of hs){const p=bfs(w-1,0,q.x,q.y,true);if(p){[s.px,s.py]=home(s);s.state='clean';s.target={x:q.x,y:q.y};s.t=0;s.path=[[w-.5,.2]].concat(p);return}}}
+  if(o&&s.sta>10){o.cook=s.id;s.state='cook'}}
+function sleep(s,t){s.state='sleep';s.t=t;
+  const used=S.staff.filter(k=>k!==s&&k.state==='sleep'&&k.bed).map(k=>k.bed.x+','+k.bed.y);
+  const bd=S.furn.find(f=>f.id==='bed'&&f.y>0&&f.x<size()[0]&&f.y<size()[1]&&!used.includes(f.x+','+f.y));
+  s.bed=bd?{x:bd.x,y:bd.y}:null}
+function wake(s){
+  if(s.bed){s.px=s.bed.x+.5;s.py=s.bed.y+.5;s.bed=null;startReturn(s)}else s.state='idle'}
+function petCat(id){const s=S.staff.find(k=>k.id===id);if(!s)return;
+  if(s.pet>0){log(s.name+'「もうじゅうぶんにゃ」');return}
+  s.pet=8;s.mood=Math.min(100,s.mood+15);S.st.pets++;s.heart=1;
+  if((s.state==='sleep'||s.state==='groom')&&Math.random()<.5){s.state==='sleep'?wake(s):s.state='idle';log(s.name+'がなでられて起きた！')}else log(s.name+'はごろごろ言っている')}
+function snack(id){const s=S.staff.find(k=>k.id===id);if(!s||S.money<30)return;
+  S.money-=30;s.mood=Math.min(100,s.mood+40);s.sta=Math.min(100,s.sta+30);if(s.state==='sleep')wake(s);else if(s.state==='groom')s.state='idle';log(s.name+'におやつ！やる気まんまん')}
+
+/* ---------- メインループ ---------- */
+function tick(dt){
+  S.clock+=dt*8;const open=S.clock<1260;
+  if(open){spawnAcc+=rate()*dt;while(spawnAcc>=1){spawnAcc--;spawn()}}
+  if(S.criticAt&&!critSpawned&&S.clock>=S.criticAt&&open){critSpawned=true;spawn(true)}
+  if(S.claimAt&&!claimDone&&S.clock>=S.claimAt&&cust.some(c=>c.seat)){claimDone=true;claim()}
+  for(const c of cust){
+    if(c.state==='queue'){c.wait+=dt;if(freeSeats().length)seat(c);else if(c.wait>20||!open){c.state='gone';if(open){S.today.lost++;S.rep-=.02;log(SP[c.sp].n+'のお客さんが待ちきれずに帰った')}}}
+    else if(c.state==='order'){c.wait+=dt;if(c.wait>45){if(c.cook){const s=S.staff.find(k=>k.id===c.cook);if(s)s.state='idle'}pop(c.seat,'プンプン',true);S.rep-=.05;S.today.lost++;leave(c);log('料理が来なくて怒って帰ってしまった…')}}
+    else if(c.state==='eat'){c.t-=dt;if(c.t<=0)finish(c)}
+    else if(c.state==='walk'){if(stepPath(c,dt,2.4)){c.state='order';c.wait=0}}
+    else if(c.state==='exit'){if(stepPath(c,dt,2.4))c.state='gone'}}
+  if(S.clock>1340)cust.forEach(c=>{if(c.state!=='exit'&&c.state!=='gone'){if(c.cook){const s=S.staff.find(k=>k.id===c.cook);if(s)s.state='idle'}c.cook=null;leave(c)}});
+  cust=cust.filter(c=>c.state!=='gone');
+  S.staff.forEach(s=>{staffTick(s,dt);if(s.heart>0)s.heart-=dt/1.2});
+  const hr=.018*S.staff.reduce((a,s)=>a+(B[s.breed].hair||1),0)*(1-.1*Math.min(5,count('plant')));
+  if(Math.random()<hr*dt&&S.hair.length<12){
+    const [w,h]=size(),em=[];for(let y=1;y<h;y++)for(let x=0;x<w;x++)if(!S.furn.some(f=>f.x===x&&f.y===y)&&!S.hair.some(q=>q.x===x&&q.y===y))em.push({x,y});
+    if(em.length)S.hair.push(rnd(em))}
+  pops.forEach(p=>p.life-=dt/speed);pops=pops.filter(p=>p.life>0);
+  if(!open&&!cust.length)endDay()}
+function claim(){
+  const c=rnd(CLAIMS);
+  showModal('クレーム発生！','<p>'+esc(c.q)+'</p><p style="font-size:13px;color:var(--sub)">どう対応する？</p>',c.a.map(([l,f])=>({l,f:()=>{const [msg,ok]=f();if(ok)S.st.claimOk++;S.rep=clamp(S.rep,0,5);log(msg);showModal('結果','<p>'+esc(msg)+'</p>',[{l:'OK'}])}})))}
+
+function endDay(){
+  if(modal)return;
+  const wages=S.staff.reduce((a,s)=>a+B[s.breed].wage*(1+.1*(s.lv-1)),0);S.money-=wages;
+  const t=S.today,day=S.day;
+  S.cand=[0,1,2].map(()=>{const k=rnd(Object.keys(B));return mkStaff(k,1+Math.floor(Math.random()*Math.random()*4))});
+  const sea=season();if(!S.st.seasons.includes(sea))S.st.seasons.push(sea);
+  checkAch();
+  showModal(day+'日目 終了',`<table><tr><td>来店数</td><td>${t.cust}人</td></tr><tr><td>帰ってしまった客</td><td>${t.lost}人</td></tr><tr><td>売上</td><td>${yen(t.sales)}</td></tr><tr><td>食材費</td><td>-${yen(t.cost)}</td></tr><tr><td>店員のお給料</td><td>-${yen(wages)}</td></tr><tr><td><b>今日の利益</b></td><td><b>${yen(t.sales-t.cost-wages)}</b></td></tr><tr><td>評判</td><td>★${S.rep.toFixed(2)}</td></tr></table><p style="font-size:12px;color:var(--sub)">セーブしました。雇える店員の候補が入れ替わりました。</p>`,
+   [{l:'次の日へ',f:()=>renderPanel()}]);
+  checkChapter();nextDay()}
+function nextDay(){
+  const ps=season();S.day++;S.clock=540;S.today={cust:0,sales:0,lost:0,cost:0};critSpawned=false;claimDone=false;
+  S.criticAt=S.day>=3&&Math.random()<(S.chap>=2?.55:.3)?600+Math.random()*540:0;
+  S.claimAt=S.day>=2&&Math.random()<.5?600+Math.random()*560:0;
+  save();writeRank();
+  if(season()!==ps){const s=season();showModal(SEASONS[s]+'になりました','<p>季節イベント「'+SEASON_EV[s]+'」開催中！お客さんが増えます。</p><p>旬の食材は「'+TAGN[SEASON_TAG[s]]+'」。この系統の料理がよく注文され、満足度もアップします。</p>',[{l:'わくわく'}])}
+  renderPanel()}
+function checkChapter(){
+  if(S.chap<4&&CH[S.chap].ok()){S.chap++;const c=CH[S.chap];
+    showModal('第'+(S.chap+1)+'章　'+c.n,'<p>'+esc(c.s)+'</p>'+(S.chap<4?'<p><b>次の目標：</b>'+esc(c.g)+'</p>':''),[{l:'つづける'}])}}
+function checkAch(){ACH.forEach(a=>{if(!S.ach.includes(a.id)&&a.ok()){S.ach.push(a.id);log('実績解除：「'+a.n+'」');}})}
+function title(){let t=TITLES[0][1];TITLES.forEach(([n,x])=>{if(S.ach.length>=n)t=x});return t}
+
+/* ---------- 箱庭の描画 ---------- */
+function sky(){const h=S.clock/60;return h<16?['#bfe6ff','#fff3a8']:h<18?['#f7b48a','#ffd27a']:['#34407a','#fff6c8']}
+function wallDecor(w,h){
+  const uA=w*40,uB=h*40,[sk,sun]=sky(),nt=S.clock>=1080;
+  const mA=`matrix(.8,.4,0,1,${P(0,0,WH).join(',')})`,mB=`matrix(.8,-.4,0,1,${P(0,h,WH).join(',')})`;
+  const menu=active().slice(0,3);
+  let a=`<g transform="${mA}">`;
+  // 丸窓
+  const wx=uA*.66;a+=`<circle cx="${wx}" cy="44" r="25" fill="#fff8f3" ${SK}/><circle cx="${wx}" cy="44" r="20" fill="${sk}" ${SK}/>`+(nt?`<path d="M${wx+4},34 a9,9 0 1,0 6,14 a7,7 0 1,1 -6,-14Z" fill="${sun}"/><circle cx="${wx-8}" cy="38" r="1.2" fill="#fff"/><circle cx="${wx-3}" cy="52" r="1" fill="#fff"/>`:`<circle cx="${wx+6}" cy="38" r="6" fill="${sun}"/><ellipse cx="${wx-5}" cy="50" rx="8" ry="3.5" fill="#fff"/>`)+`<path d="M${wx-20},44 h40 M${wx},24 v40" stroke="#fff8f3" stroke-width="3"/><rect x="${wx-22}" y="66" width="44" height="5" rx="2" fill="#fff8f3" ${SK}/>`;
+  // メニューボード
+  const mx=uA*.2,bw=96;a+=`<rect x="${mx-bw/2}" y="22" width="${bw}" height="${26+menu.length*13}" rx="6" fill="#4f7a62" ${SK} stroke-width="3"/><text x="${mx}" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#fff8f3">MENU</text>`+menu.map((r,i)=>{const nw=r.n.length*8,fit=nw>58?` textLength="58" lengthAdjust="spacingAndGlyphs"`:'';return `<text x="${mx-bw/2+7}" y="${53+i*13}" font-size="8" font-weight="700" fill="#fff8f3"${fit}>${esc(r.n)}</text><text x="${mx+bw/2-7}" y="${53+i*13}" text-anchor="end" font-size="8" font-weight="700" fill="#ffe17a">${Math.round(r.p*S.rec[r.id].p)}</text>`}).join('');
+  if(w>=6)a+=`<rect x="${uA*.9-26}" y="40" width="52" height="5" rx="2" fill="#d9a26c" ${SK}/><rect x="${uA*.9-20}" y="26" width="9" height="14" rx="2" fill="#a9e0d0" ${SK}/><rect x="${uA*.9-6}" y="22" width="9" height="18" rx="2" fill="#f3a6b8" ${SK}/><rect x="${uA*.9+8}" y="28" width="9" height="12" rx="2" fill="#f6c453" ${SK}/>`;
+  a+=garland(uA)+'</g>';
+  let b=`<g transform="${mB}">`;
+  // 額縁とランプ
+  const fx=uB*.32;b+=`<rect x="${fx-18}" y="28" width="36" height="32" rx="3" fill="#f6c453" ${SK}/><rect x="${fx-13}" y="33" width="26" height="22" fill="#fdf1e3"/>`+nest(catSVG('#f0a54a','tora','',false),fx-11,35,22,20);
+  const lx=uB*.72;b+=`<path d="M${lx},20 v10" stroke="${OL}" stroke-width="2"/><path d="M${lx-11},44 l4,-14 h14 l4,14Z" fill="#f3a6b8" ${SK}/><circle cx="${lx}" cy="47" r="4" fill="#fff3a8" ${SK}/>`+(nt?`<circle cx="${lx}" cy="52" r="26" fill="url(#glow)"/>`:'');
+  b+=garland(uB)+'</g>';
+  return b+a}
+function garland(u){let g=`<path d="M4,8 ${Array.from({length:Math.ceil(u/40)},(_,i)=>`Q${i*40+24},26 ${Math.min(u-4,i*40+44)},8`).join(' ')}" stroke="${OL}" stroke-width="1.3" fill="none"/>`;
+  const nt=S&&S.clock>=1080;for(let x=24;x<u;x+=40)g+=(nt?`<circle cx="${x}" cy="21" r="10" fill="url(#glow)"/>`:'')+`<rect x="${x-2}" y="13" width="4" height="4" fill="${OL}"/><ellipse cx="${x}" cy="21" rx="4" ry="5.5" fill="#ffe17a" ${SK}/>`;return g}
+function renderScene(){
+  const T=THEMES[theme]||THEMES.pink;
+  const [w,h]=size();
+  const minX=P(0,h)[0]-24,maxX=P(w+1.4,0)[0]+24,minY=P(0,0,WH)[1]-14,maxY=P(w+1.4,h+.6)[1]+18;
+  const sv=$('#scene');sv.setAttribute('viewBox',`${minX} ${minY} ${maxX-minX} ${maxY-minY}`);
+  let g=`<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff2b0" stop-opacity=".8"/><stop offset="1" stop-color="#fff2b0" stop-opacity="0"/></radialGradient></defs>`;
+  // 床の土台と壁
+  g+=poly([P(0,h,0),P(w,h,0),P(w,h,-12),P(0,h,-12)],T.fs[0])+poly([P(w,0,0),P(w,h,0),P(w,h,-12),P(w,0,-12)],T.fs[1]);
+  g+=poly([P(0,0,0),P(w,0,0),P(w,0,WH),P(0,0,WH)],T.wa)+poly([P(0,0,0),P(0,h,0),P(0,h,WH),P(0,0,WH)],T.wb);
+  for(let u=.5;u<w;u+=.5)g+=`<line x1="${P(u,0,0)[0]}" y1="${P(u,0,0)[1]}" x2="${P(u,0,WH)[0]}" y2="${P(u,0,WH)[1]}" stroke="#fff" stroke-opacity=".38" stroke-width="7"/>`;
+  for(let u=.5;u<h;u+=.5)g+=`<line x1="${P(0,u,0)[0]}" y1="${P(0,u,0)[1]}" x2="${P(0,u,WH)[0]}" y2="${P(0,u,WH)[1]}" stroke="#fff" stroke-opacity=".3" stroke-width="7"/>`;
+  g+=poly([P(0,0,0),P(w,0,0),P(w,0,26),P(0,0,26)],T.m)+poly([P(0,0,0),P(0,h,0),P(0,h,26),P(0,0,26)],T.mb);
+  g+=poly([P(0,0,0),P(w,0,0),P(w,0,6),P(0,0,6)],'#c98f6a')+poly([P(0,0,0),P(0,h,0),P(0,h,6),P(0,0,6)],'#b97f5c');
+  g+=poly([P(0,h,WH),P(0,0,WH),P(w,0,WH),P(w,-.12,WH+6),P(-.12,-.12,WH+6),P(-.12,h,WH+6)],'#fff8f3');
+  g+=wallDecor(w,h);
+  // 床タイル
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const f=S.furn.find(k=>k.x===x&&k.y===y),occ=f&&cust.some(c=>c.seat===f);
+    let fill=y===0?((x%2)?T.wa:'#fff8f3'):((x+y)%2?T.fl[0]:T.fl[1]),st=`stroke="${T.fl[2]}" stroke-width="1"`;
+    if(y>0&&(placing||movingF)&&!f&&canPlace(x,y)){st=`stroke="${T.ac}" stroke-width="2.4" stroke-dasharray="5 4"`;fill='#fff3f5'}
+    if(y>0&&movingMode&&!movingF&&f&&!occ)st=`stroke="#4aa3df" stroke-width="2.4" stroke-dasharray="5 4"`;
+    if(y>0&&removing&&f&&!occ)st=`stroke="#d64545" stroke-width="2.4" stroke-dasharray="5 4"`;
+    g+=`<polygon class="tl" data-x="${x}" data-y="${y}" points="${pts([P(x,y),P(x+1,y),P(x+1,y+1),P(x,y+1)])}" fill="${fill}" ${st}/>`;
+    if(!f&&x===w-1&&(y===1||y===h-1)){const [tx,ty]=P(x+.5,y+.5);g+=`<text class="ob" x="${tx}" y="${ty+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#c9a58a">${y===1?'厨房口':'入口'}</text>`}
+    if(y>0)g+=`<line class="ob" x1="${P(x+.5,y)[0]}" y1="${P(x+.5,y)[1]}" x2="${P(x+.5,y+1)[0]}" y2="${P(x+.5,y+1)[1]}" stroke="${T.fl[3]}" stroke-width="1"/>`}
+  // ラグ
+  if(h>2){const [a,b]=P(w/2,(h+1)/2),r=Math.min(w,h-1)*.36;g+=`<g class="ob"><ellipse cx="${a}" cy="${b}" rx="${r*TW*.707}" ry="${r*TH*.707}" fill="${T.rug}" ${SK}/><ellipse cx="${a}" cy="${b}" rx="${r*TW*.6}" ry="${r*TH*.6}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/><path d="M${a-8},${b} l4,-3 l4,3 l4,-3 l4,3" stroke="#fff" stroke-width="2" fill="none" transform="translate(-4 0)"/></g>`}
+  // 入口マット
+  g+=`<g class="ob">`+poly([P(w+.12,h-1.05),P(w+1.1,h-1.05),P(w+1.1,h-.05),P(w+.12,h-.05)],T.ac)+poly([P(w+.12,1),P(w+1.1,1),P(w+1.1,h-1.05),P(w+.12,h-1.05)],T.cp,'stroke="none"')+'</g>';
+  // 奥行き順に並べる物
+  const items=[];
+  const walkG=(px,py,inner,face,wt)=>{const [x]=P(px,py),bob=Math.abs(Math.sin((wt||0)*11))*3;return `<g transform="translate(${face<0?2*x:0} ${-bob.toFixed(1)}) scale(${face<0?-1:1} 1)">${inner}</g>`};
+  S.staff.forEach(s=>{
+    const b=B[s.breed];
+    if(s.state==='sleep'&&s.bed){const bd=s.bed;items.push({d:bd.x+bd.y+1.2,s:`<g class="pet" data-id="${s.id}">${chr(bd.x+.5,bd.y+.5,9,catSVG(b.c,b.pat,b.eye,true),b.c,{s:.85,zz:1,tail:1})}</g>`});return}
+    if(s.state==='serve'||s.state==='return'||s.state==='clean'){
+      const [x,y]=P(s.px,s.py);let inner=chr(s.px,s.py,0,catSVG(b.c,b.pat,b.eye,false),b.c,{apron:1,hat:1});
+      if(s.state==='serve'){const c=cust.find(k=>k.id===s.target);const fc=c?TAGC[RM[c.dish].tag]:'#fff';inner+=`<ellipse cx="${x+13}" cy="${y-17}" rx="10" ry="4.5" fill="#fff" ${SK}/><ellipse cx="${x+13}" cy="${y-19.5}" rx="6" ry="3.2" fill="${fc}" ${SK}/><path d="M${x+10},${y-25} q-3,-4 0,-8 M${x+16},${y-25} q-3,-4 0,-8" stroke="#fff" stroke-width="1.6" fill="none"/>`}
+      if(s.state==='clean')inner+=`<path d="M${x+10},${y-24} L${x+20},${y-1}" stroke="#a8763f" stroke-width="2.4" stroke-linecap="round"/><path d="M${x+15},${y-3} l11,-3 l3,6 l-11,3Z" fill="#f6c453" ${SK}/>`;
+      items.push({d:s.py<.45?.6:s.px+s.py+.05,s:`<g class="pet" data-id="${s.id}">${walkG(s.px,s.py,inner,s.face,s.wt)}</g>`});return}
+    const [x0]=home(s),x=x0;
+    let st=`<g class="pet" data-id="${s.id}">${chr(x,.2,0,catSVG(b.c,b.pat,b.eye,s.state==='sleep'),b.c,{apron:1,hat:s.state!=='sleep',zz:s.state==='sleep'})}`;
+    const [hx,hy]=P(x,.2,0);
+    if(s.state==='groom')st+=`<text x="${hx}" y="${hy-64}" text-anchor="middle" font-size="11" font-weight="800" fill="#c98a1a">ぺろぺろ</text>`;
+    if(s.heart>0)st+=`<path transform="translate(${hx} ${hy-62-(1-s.heart)*14}) scale(.9)" d="M0,6 C-12,-4 -6,-12 0,-6 C6,-12 12,-4 0,6Z" fill="${T.ac}" opacity="${Math.max(0,s.heart)}"/>`;
+    st+=`<rect x="${hx-14}" y="${hy-60}" width="28" height="4" rx="2" fill="#efd6cc" ${s.state==='groom'||s.heart>0?'opacity="0"':''}/><rect x="${hx-14}" y="${hy-60}" width="${28*s.mood/100}" height="4" rx="2" fill="#f08aa0" ${s.state==='groom'||s.heart>0?'opacity="0"':''}/></g>`;
+    items.push({d:.6,s:st})});
+  // 厨房カウンター
+  // 厨房カウンター（低め）＋飾り
+  const CH_=20,ce=w-1.04,ntk=S.clock>=1080;
+  let kc=`<g class="ob">`+box((w-1)/2,.56,(w-1)/2-.04,.2,0,CH_,'#fff8f3',T.m,T.mb);
+  for(let u=.25;u<ce;u+=.25){const [a,b]=P(u,.76,3),[c,d]=P(u,.76,CH_-4);kc+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${T.mb}" stroke-width="1.2" opacity=".7"/>`}
+  kc+=poly([P(.04,.36,CH_),P(ce,.36,CH_),P(ce,.76,CH_),P(.04,.76,CH_)],'#fff8f3')+`<polyline points="${pts([P(.04,.76,CH_),P(ce,.76,CH_),P(ce,.36,CH_)])}" fill="none" stroke="#c98f6a" stroke-width="3"/>`;
+  const cooking=new Set();S.staff.slice(0,w-1).forEach((s,i)=>{if(s.state==='cook')cooking.add(i)});
+  for(let i=0;i<w-1;i++){const x=i+.5,[a,b]=P(x,.56,CH_);
+    if(cooking.has(i)){kc+=cyl(x,.56,.12,CH_,10,'#9aa8b5','#c7d1da')+`<path d="M${a-4},${b-14} q-4,-6 0,-11 q4,-5 0,-10 M${a+4},${b-14} q-4,-6 0,-11 q4,-5 0,-10" stroke="#fff" stroke-width="2" fill="none" opacity=".9"/>`;continue}
+    if(i===w-2)continue;
+    if(i<S.staff.length){kc+=`<ellipse cx="${a}" cy="${b}" rx="9" ry="4.5" fill="#fff" ${SK}/>`;continue}
+    const k=i%3;
+    if(k===0)kc+=`<ellipse cx="${a}" cy="${b}" rx="11" ry="5" fill="#d9a26c" ${SK}/><path d="M${a-10},${b-2} a10,12 0 0,1 20,0Z" fill="rgba(220,240,255,.7)" ${SK}/><path d="M${a-6},${b-3} h12 v-5 h-12Z" fill="${T.m}"/><circle cx="${a}" cy="${b-9}" r="2" fill="${T.ac}"/>`;
+    if(k===1)kc+=`<rect x="${a-12}" y="${b-12}" width="9" height="12" rx="3" fill="rgba(220,240,255,.85)" ${SK}/><circle cx="${a-7.5}" cy="${b-5}" r="2.2" fill="#c9774a"/><rect x="${a+2}" y="${b-15}" width="9" height="15" rx="3" fill="rgba(220,240,255,.85)" ${SK}/><circle cx="${a+6.5}" cy="${b-6}" r="2.2" fill="#f6c453"/><circle cx="${a+6}" cy="${b-10}" r="2" fill="${T.m}"/>`;
+    if(k===2)kc+=`<path d="M${a-4},${b} l-2,-12 h12 l-2,12Z" fill="#a9e0d0" ${SK}/><circle cx="${a-3}" cy="${b-17}" r="3.5" fill="${T.m}" ${SK}/><circle cx="${a+3}" cy="${b-19}" r="3.5" fill="#f6c453" ${SK}/><circle cx="${a+1}" cy="${b-14}" r="3" fill="#fff" ${SK}/>`}
+  // レジ（カウンター右端）
+  {const rx=w-1.5;kc+=box(rx,.56,.17,.13,CH_,9,'#fff8f3','#e9d6c0','#dcc5ab');const [a,b]=P(rx,.56,CH_+9);
+   kc+=`<path d="M${a-11},${b-1} l3,-15 h16 l3,15Z" fill="#5a6e8a" ${SK}/><rect x="${a-6}" y="${b-12}" width="12" height="6" rx="1" fill="#a9e0d0"/><text x="${a}" y="${b-7.2}" text-anchor="middle" font-size="5" font-weight="800" fill="#2f4a3e">${Math.round(S.today.sales)}</text>`;
+   const [c,d]=P(rx+.24,.6,CH_);kc+=`<ellipse cx="${c}" cy="${d}" rx="6" ry="3" fill="#f6c453" ${SK}/><circle cx="${c-1}" cy="${d-2}" r="2.4" fill="#ffe17a" ${SK}/>`}
+  // ペンダントライト
+  for(let x=3.5;x<ce;x+=2){const [a,b]=P(x,.56,WH-2),[c,d]=P(x,.56,86);
+    kc+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${OL}" stroke-width="1.2"/>`+(ntk?`<circle cx="${c}" cy="${d+10}" r="30" fill="url(#glow)"/>`:'')+`<path d="M${c-12},${d+10} q12,-16 24,0Z" fill="#7cc7b2" ${SK}/><ellipse cx="${c}" cy="${d+11}" rx="4" ry="3" fill="#fff3a8" ${SK}/>`}
+  kc+='</g>';items.push({d:.7,s:kc});
+  // 入口の扉（右手前、開いている）
+  {const y0=h-1+.04,y1=h-.04,DH=78;let dr=`<g class="ob">`;
+   dr+=poly([P(w,y0,0),P(w+.62,y0,0),P(w+.62,y0,DH-6),P(w,y0,DH-6)],'#7cc7b2');
+   dr+=poly([P(w+.12,y0,DH-40),P(w+.5,y0,DH-40),P(w+.5,y0,DH-14),P(w+.12,y0,DH-14)],'#d8f1ff');
+   const [ka,kb]=P(w+.52,y0,34);dr+=`<circle cx="${ka}" cy="${kb}" r="2.4" fill="#f6c453" ${SK}/>`;
+   dr+=box(w,y0+.04,.05,.05,0,DH,T.mb,T.mb,T.mb)+box(w,(y0+y1)/2,.06,.5,DH,8,'#fff8f3',T.mb,T.m);
+   const [ba,bb]=P(w,(y0+y1)/2-.15,DH);dr+=`<path d="M${ba},${bb} v5" stroke="${OL}"/><path d="M${ba-4},${bb+12} q0,-8 4,-8 q4,0 4,8Z" fill="#f6c453" ${SK}/>`;
+   const [pa,pb]=P(w,(y0+y1)/2+.05,DH+4);dr+=`<rect x="${pa-17}" y="${pb-14}" width="34" height="13" rx="4" fill="${T.ac}" ${SK}/><text x="${pa}" y="${pb-4.5}" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">WELCOME</text>`;
+   items.push({d:w+y0+.3,s:dr+'</g>'});
+   items.push({d:w+y1+1,s:`<g class="ob">${box(w,y1-.04,.05,.05,0,DH,T.mb,T.mb,T.mb)}</g>`})}
+  S.furn.forEach(f=>{if(f.x>=w||f.y>=h)return;const c=cust.find(k=>k.seat===f&&['order','eat','serving'].includes(k.state)),r=drawFurn(f,c,c&&c.state==='eat');
+    let s=`<g class="ob">${r.g}`;
+    if(c){const dish=RM[c.dish];
+      if(c.state==='order')s+=bubble(r.hx,r.hy,(c.vip?'評論家 ':'')+dish.n,c.vip,c.cook?Math.min(1,c.prog/dish.t):null);
+      else if(c.state==='serving')s+=bubble(r.hx,r.hy,(c.vip?'評論家 ':'')+dish.n,c.vip,1);
+      else if(c.state==='eat')s+=bubble(r.hx,r.hy,c.sp==='mouse'&&f.id!=='box'?'ドキドキ…':'もぐもぐ',c.vip)}
+    items.push({d:f.x+f.y+1,s:s+'</g>'})});
+  S.hair.forEach(q=>{if(q.x<w&&q.y<h)items.push({d:q.x+q.y+.9,s:HAIRB(q.x+.32,q.y+.7)})});
+  cust.filter(c=>c.state==='walk'||c.state==='exit').forEach(c=>items.push({d:c.px+c.py+.05,s:`<g class="ob">${walkG(c.px,c.py,chr(c.px,c.py,0,custSVG(c.sp,c.vip),SP[c.sp].body,{s:.9,tail:c.sp==='cat'}),c.face,c.wt)}</g>`}));
+  cust.filter(c=>c.state==='queue').forEach((c,i)=>{const py=h-.55-i*.75;items.push({d:w+py+.6,s:`<g class="ob">${chr(w+.62,py,0,custSVG(c.sp,c.vip),SP[c.sp].body,{s:.9,tail:c.sp==='cat'})}</g>`})});
+  const [sx,sy]=P(w+.62,.55);items.push({d:w+1.1,s:`<g class="ob"><path d="M${sx-16},${sy} l6,-30 h20 l6,30" fill="none" stroke="${OL}" stroke-width="2"/><rect x="${sx-17}" y="${sy-44}" width="34" height="22" rx="5" fill="#fff8f3" ${SK}/><text x="${sx}" y="${sy-29}" text-anchor="middle" font-size="10" font-weight="800" fill="${T.ac}">${S.clock<1260?'営業中':'閉店'}</text></g>`});
+  items.sort((a,b)=>a.d-b.d);g+=items.map(i=>i.s).join('');
+  // 入口の看板
+
+  pops.forEach(p=>{const [a,b]=P(p.x+.5,p.y+.5,70+(1.4-p.life)*22);g+=`<text class="ob" x="${a}" y="${b}" text-anchor="middle" font-size="14" font-weight="800" fill="${p.bad?'#d64545':'#2f9c84'}" stroke="#fff" stroke-width="3" paint-order="stroke" opacity="${Math.min(1,p.life)}">${esc(p.t)}</text>`});
+  const nt=clamp((S.clock-1050)/90,0,1)*.28;
+  if(nt>0)g+=`<rect class="ob" x="${minX}" y="${minY}" width="${maxX-minX}" height="${maxY-minY}" fill="#1d2350" opacity="${nt}" style="mix-blend-mode:multiply"/>`;
+  sv.innerHTML=g;
+  $('#stage').classList.toggle('night',S.clock>=1080)}
+
+function render(){
+  const h=Math.floor(S.clock/60),m=Math.floor(S.clock%60/10)*10;
+  $('#shopName').textContent=S.name;$('#shopTitle').textContent=CH[S.chap].n+' ・ '+title();
+  $('#cDay').textContent=`${S.day}日目 ${SEASONS[season()]} ${Math.min(h,23)}:${String(m).padStart(2,'0')}${S.clock>=1260?' 閉店':''}`;
+  $('#cMoney').textContent=yen(S.money);$('#cRep').textContent='★'+S.rep.toFixed(1);$('#cHyg').textContent=hyg()+'%';
+  $('#cGoal').textContent='第'+(S.chap+1)+'章の目標：'+CH[S.chap].g+(Date.now()<S.cheerUntil?'　｜　商店街から応援が届いて来客アップ中！':'')+'　｜　季節：'+SEASON_EV[season()]+'（旬：'+TAGN[SEASON_TAG[season()]]+'）';
+  $('#hint2').textContent=movingF?F[movingF.id].n+'の移動先をクリック（Escでやめる）':movingMode?'移動モード：動かしたい家具をクリック':placing?F[placing].n+'を置くマスをクリック':removing?'撤去する家具をクリック':'店員をクリックでなでる ・ 毛玉は右クリックでそうじ';
+  renderScene();
+  $('#staffbar').innerHTML=S.staff.map(s=>{
+    const lab={idle:'ひまそう',cook:'調理中',sleep:'おねむ',groom:'毛づくろい中',serve:'配膳中',return:'もどり中',clean:'そうじ中'}[s.state]||'';
+    return `<div class="cat ${s.state}">${catSVG(B[s.breed].c,B[s.breed].pat,B[s.breed].eye,s.state==='sleep')}<div class="nm">${esc(s.name)} Lv${s.lv} <span style="font-weight:400;color:var(--sub);font-size:11px">${lab}</span></div><div class="meter" title="きげん"><i style="width:${s.mood}%;background:#f08aa0"></i></div><div class="meter" title="体力"><i style="width:${Math.max(0,s.sta)}%;background:var(--mint)"></i></div><button data-act="snack" data-id="${s.id}" ${S.money<30?'disabled':''}>おやつ ¥30</button></div>`}).join('');
+  presenceTick()}
+
+function renderPanel(){
+  if(!S)return;const P_=$('#pbody');let h='';
+  if(tab==='staff'){
+    h+=`<div class="hint">店員 ${S.staff.length} / ${CAP[S.exp]}匹（店を広げると増やせます）。きげんが低いと気まぐれを起こしやすくなります。</div><h3>いまの店員</h3>`;
+    h+=S.staff.map(s=>{const b=B[s.breed];return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>経験 ${s.xp}/${s.lv*10} ・ 日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div>${S.staff.length>1?`<button class="ghost" data-act="fire" data-id="${s.id}">お別れ</button>`:''}</div>`}).join('');
+    h+='<h3>雇える候補（毎日入れ替わり）</h3>'+S.cand.map((s,i)=>{const b=B[s.breed],cost=Math.round(b.cost*(1+.3*(s.lv-1)));return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div><button data-act="hire" data-i="${i}" ${S.money<cost||S.staff.length>=CAP[S.exp]?'disabled':''}>${yen(cost)}</button></div>`}).join('')+(S.cand.length?'':'<p class="hint">1日目の終わりに候補がやってきます。</p>')}
+  if(tab==='menu'){
+    h+='<div class="hint">安くするとお客が増えて満足度も上がり、高くすると1皿の利益が増えます（食材費は基本価格の30%）。</div>';
+    const sea=season(),nc=unlockCost();
+    h+=`<div class="hint">次の新メニュー研究：<b>${yen(nc)}</b>（研究するたびに高くなります） ・ 旬の食材：<b>${TAGN[SEASON_TAG[sea]]}</b></div>`;
+    R.forEach(r=>{const st=S.rec[r.id],seaTag=r.tag===SEASON_TAG[sea]?'<span class="tag">旬</span>':'';
+      if(!S.unl.includes(r.id)){h+=`<div class="row lock"><div class="tx"><b>${esc(r.n)}${seaTag}</b><small>${TAGN[r.tag]} ・ 基本 ${yen(r.p)} ・ 調理 ${r.t}秒</small></div><button data-act="unlock" data-id="${r.id}" ${S.money<nc?'disabled':''}>研究 ${yen(nc)}</button></div>`;return}
+      h+=`<div class="row" style="flex-wrap:wrap"><label class="tx" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="toggle" data-id="${r.id}" ${st.on?'checked':''} style="width:20px;height:20px;accent-color:var(--rose)"><span><b>${esc(r.n)}${seaTag}</b><small>${TAGN[r.tag]} ・ 調理 ${r.t}秒 ・ 提供 ${st.n}回</small></span></label><span class="price" id="pr-${r.id}">${yen(r.p*st.p)}（${Math.round(st.p*100)}%）</span><input type="range" min="50" max="200" step="10" value="${Math.round(st.p*100)}" data-act="price" data-id="${r.id}" aria-label="${esc(r.n)}の価格"></div>`});
+  }
+  if(tab==='furn'){
+    h+=`<div class="hint">家具をえらんで、店内の点線マスをクリックすると置けます。置いた家具は「移動モード」で動かせます（無料）。${placing?'<br><b>配置中：'+esc(F[placing].n)+'</b>':''}</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"><button class="ghost" data-act="cancel" ${placing||removing||movingF||movingMode?'':'disabled'}>やめる</button><button class="${movingMode?'':'ghost'}" data-act="move">移動モード</button><button class="${removing?'':'ghost'}" data-act="remove">撤去モード（半額返金）</button></div><div class="shopgrid">`;
+    h+=Object.entries(F).map(([id,f])=>`<button class="fcard ${placing===id?'sel':''}" data-act="buy" data-id="${id}" ${S.money<f.cost?'disabled':''} title="${f.d}">${furnIcon(id)}<div class="fn">${f.n}</div><div class="fp">${yen(f.cost)}</div></button>`).join('')+'</div>';
+    h+='<div class="hint" style="margin-top:8px">'+Object.values(F).map(f=>`<b>${f.n}</b>：${f.d}`).join('<br>')+'</div>';
+    const nx=S.exp+1;
+    h+='<h3>店舗拡張</h3>'+(nx<SIZES.length?`<div class="row"><div class="tx"><b>客席 ${SIZES[S.exp][0]}×${SIZES[S.exp][1]-1} → ${SIZES[nx][0]}×${SIZES[nx][1]-1}</b><small>店員の上限 ${CAP[S.exp]} → ${CAP[nx]}匹${S.chap<nx?'<br>第'+(nx+1)+'章で拡張できます':''}</small></div><button data-act="expand" ${S.money<EXPCOST[nx]||S.chap<nx?'disabled':''}>${yen(EXPCOST[nx])}</button></div>`:'<p class="hint">最大の広さです。</p>')}
+  if(tab==='dex'){
+    h+='<h3>レシピ図鑑</h3>'+R.map(r=>{const k=S.rec[r.id].n>0;return`<div class="row ${k?'':'lock'}"><div class="tx"><b>${k?esc(r.n):'？？？'}</b><small>${k?TAGN[r.tag]+' ・ 提供 '+S.rec[r.id].n+'回':'まだ提供していない'}</small></div></div>`}).join('');
+    h+='<h3>お客図鑑</h3>'+Object.entries(SP).map(([k,s])=>{const n=S.st.sp[k]||0;return`<div class="row ${n?'':'lock'}"><div class="ic">${n?custSVG(k).replace('class="cu"',''):''}</div><div class="tx"><b>${n?s.n:'？？？'}</b><small>${n?'来店 '+n+'回<br>'+(n>=5?'好物：'+s.like.map(t=>TAGN[t]).join('・')+' ／ 好きな席：'+s.seat:'あと'+(5-n)+'回来店で好みがわかる'):'まだ来ていない'}</small></div></div>`}).join('')}
+  if(tab==='ach'){
+    h+=`<div class="hint">称号：<b>${title()}</b>（実績 ${S.ach.length}/${ACH.length}）</div>`+ACH.map(a=>`<div class="row ach ${S.ach.includes(a.id)?'got':''}"><div class="tx"><b>${S.ach.includes(a.id)?'● ':'○ '}${a.n}</b><small>${a.d}</small></div></div>`).join('')}
+  if(tab==='town')h+=townHTML();
+  P_.innerHTML=h}
+
+/* ---------- 入力 ---------- */
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));renderPanel()};
+$('#staffbar').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-act]');if(el&&S&&!el.disabled)snack(+el.dataset.id)});
+function cancelMove(){if(movingF){S.furn.push(movingF);log(F[movingF.id].n+'の移動をやめた');movingF=null}}
+$('#scene').addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S){cancelMove();movingMode=false;placing=null;removing=false;renderPanel()}});
+$('#scene').addEventListener('pointerdown',e=>{
+  if(!S)return;
+  const t=e.target.closest('[data-x]'),x=t?+t.dataset.x:-1,y=t?+t.dataset.y:-1;
+  const hi=t?S.hair.findIndex(k=>k.x===x&&k.y===y):-1;
+  // 毛玉の回収は右クリック（タッチ操作ではタップでも可）
+  if(e.button===2||(e.pointerType==='touch'&&hi>=0&&!placing&&!movingF&&!removing)){e.preventDefault();if(hi>=0){S.hair.splice(hi,1);S.st.clean++;pop({x,y},'きれい！')}return}
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  const pt=e.target.closest('.pet');if(pt&&!movingF&&!placing){petCat(+pt.dataset.id);return}
+  if(!t||y<1)return;
+  const f=S.furn.find(k=>k.x===x&&k.y===y);
+  // 移動先を選ぶ
+  if(movingF){
+    if(f){log('そこには家具があります');return}
+    if(!canPlace(x,y)){log('そこに置くと通り道がふさがってしまいます（回り道できる場所に置こう）');return}
+    movingF.x=x;movingF.y=y;S.furn.push(movingF);{const k=S.hair.findIndex(q=>q.x===x&&q.y===y);if(k>=0)S.hair.splice(k,1)}log(F[movingF.id].n+'を移動した');movingF=null;renderPanel();return}
+  // 移動モード：置いた家具をクリックで持ち上げる
+  if(movingMode&&f){
+    if(cust.some(c=>c.seat===f)){log('お客さんが座っているので動かせません');return}
+    if(S.staff.some(s=>s.state==='sleep'&&s.bed&&s.bed.x===f.x&&s.bed.y===f.y)){log('店員が寝ているので動かせません');return}
+    S.furn.splice(S.furn.indexOf(f),1);movingF=f;log(F[f.id].n+'を持ち上げた。置きたいマスをクリック');return}
+  if(movingMode)return;
+  if(placing&&!f){const it=F[placing];if(S.money<it.cost){log('お金が足りない…');return}
+    if(!canPlace(x,y)){log('そこに置くと通り道がふさがってしまいます（回り道できる場所に置こう）');return}
+    S.money-=it.cost;S.furn.push({x,y,id:placing});if(hi>=0)S.hair.splice(hi,1);log(it.n+'を置いた');renderPanel();return}
+  if(removing&&f){if(cust.some(c=>c.seat===f)){log('お客さんが座っています');return}S.furn.splice(S.furn.indexOf(f),1);S.money+=F[f.id].cost/2;log(F[f.id].n+'を撤去した');renderPanel();return}});
+$('#pbody').addEventListener('click',e=>{
+  const el=e.target.closest('button[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+  if(a==='hire'){const s=S.cand[+el.dataset.i],cost=Math.round(B[s.breed].cost*(1+.3*(s.lv-1)));if(S.money<cost||S.staff.length>=CAP[S.exp])return;S.money-=cost;S.staff.push(s);S.cand.splice(+el.dataset.i,1);log(s.name+'（'+B[s.breed].n+'）が仲間になった！')}
+  if(a==='fire'){const s=S.staff.find(k=>k.id===+id);showModal('お別れしますか？','<p>'+esc(s.name)+'とお別れします。</p>',[{l:'お別れする',f:()=>{const c=cust.find(k=>k.cook===s.id);if(c)c.cook=null;S.staff.splice(S.staff.indexOf(s),1);renderPanel()}},{l:'やめる',ghost:1}]);return}
+  if(a==='unlock'){const r=RM[id],nc=unlockCost();if(S.unl.includes(id)||S.money<nc)return;S.money-=nc;S.unl.push(id);log('新レシピ「'+r.n+'」を開発した！')}
+  if(a==='buy'){cancelMove();movingMode=false;placing=placing===id?null:id;removing=false}
+  if(a==='cancel'){placing=null;removing=false;cancelMove();movingMode=false}
+  if(a==='move'){cancelMove();movingMode=!movingMode;placing=null;removing=false}
+  if(a==='remove'){cancelMove();movingMode=false;removing=!removing;placing=null}
+  if(a==='expand'){const nx=S.exp+1;if(S.money<EXPCOST[nx]||S.chap<nx)return;S.money-=EXPCOST[nx];S.exp=nx;log('お店が広くなった！');checkChapter()}
+  if(a==='gift'||a==='cheer')sendTown(a,el.dataset.peer);
+  renderPanel()});
+$('#pbody').addEventListener('input',e=>{
+  const el=e.target;if(el.dataset.act==='price'){const v=+el.value/100,r=RM[el.dataset.id];S.rec[r.id].p=v;$('#pr-'+r.id).textContent=yen(r.p*v)+'（'+el.value+'%）'}
+  if(el.dataset.act==='toggle'){S.rec[el.dataset.id].on=el.checked}});
+const setSpeed=v=>{speed=v;$('#bS1').classList.toggle('on',v===1);$('#bS2').classList.toggle('on',v===2)};
+$('#bTheme').onclick=themePicker;$('#bS1').onclick=()=>setSpeed(1);$('#bS2').onclick=()=>setSpeed(2);
+$('#bPause').onclick=()=>{paused=!paused;$('#bPause').textContent=paused?'▶':'II';$('#bPause').classList.toggle('on',paused)};
+
+/* ---------- セーブ ---------- */
+const LS='nekoresto-save-v1';let cloud=null;
+function save(){if(movingF){S.furn.push(movingF);movingF=null}S.savedAt=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(LS,j)}catch(e){}
+  if(db&&myUid)db.doc('data/users/'+myUid+'/save').set({json:j,savedAt:S.savedAt}).catch(()=>{})}
+function localSave(){try{const j=localStorage.getItem(LS);return j?JSON.parse(j):null}catch(e){return null}}
+function bestSave(){const l=localSave();if(cloud&&(!l||cloud.savedAt>(l.savedAt||0)))return cloud;return l}
+function start(st){
+  S=st;
+  if(!S.v||S.v<2){S.furn.forEach(f=>f.y++);S.hair.forEach(q=>q.y++);S.v=2}
+  if(S.theme&&THEMES[S.theme])applyTheme(S.theme);else S.theme=theme;
+  if(S.v<3){const old=['cheese','seed','sasami','pudding','maguro','hamburg','funamori'].filter(k=>S.unl.includes(k)).length;S.unl=R.slice(0,2+old).map(r=>r.id);S.rec=Object.fromEntries(R.map(r=>[r.id,{on:true,p:1,n:0}]));S.v=3}
+  R.forEach(r=>{if(!S.rec[r.id])S.rec[r.id]={on:true,p:1,n:0}});
+  S.staff.forEach(s=>{s.state='idle';s.path=[];s.bed=null;s.target=null;s.t=0});uid=Math.max(100,...S.staff.map(s=>s.id+1),...S.cand.map(s=>s.id+1));cust=[];pops=[];critSpawned=false;claimDone=false;S.clock=540;S.today={cust:0,sales:0,lost:0,cost:0};
+  $('#title').hidden=true;paused=false;$('#bPause').textContent='II';renderPanel();render();
+  if(S.day===1&&!S.st.cust)showModal('第1章　'+CH[0].n,'<p>'+esc(CH[0].s)+'</p><p><b>目標：</b>'+esc(CH[0].g)+'</p><p style="font-size:13px;color:var(--sub)">床の毛玉は右クリックでそうじ。置いた家具は家具タブの「移動モード」で動かせます。寝てしまった店員はなでるかおやつで起こそう。</p>',[{l:'開店！'}])}
+$('#bNew').onclick=()=>{const n=$('#nameIn').value.trim()||'ねこ亭';start(newState(n.slice(0,12)))};
+$('#bCont').onclick=()=>{const s=bestSave();if(s)start(s)};
+if(localSave())$('#bCont').hidden=false;
+{ // タイトルの絵
+  OX=0;OY=0;const ox=-1.5,oy=-1.5;let g=poly([P(ox,oy),P(ox+3,oy),P(ox+3,oy+3),P(ox,oy+3)],'#f8e6cf')+poly([P(ox,oy),P(ox+3,oy),P(ox+3,oy,90),P(ox,oy,90)],'#fbd3dc')+poly([P(ox,oy),P(ox,oy+3),P(ox,oy+3,90),P(ox,oy,90)],'#f6c0cd');
+  g+=drawFurn({x:-1,y:-.6,id:'plant'}).g+drawFurn({x:0,y:0,id:'counter'},{sp:'dog',dish:'r4'},true).g+drawFurn({x:-1,y:.5,id:'box'},{sp:'cat',dish:'r4'},false).g;
+  g+=chr(.9,-1,0,catSVG('#f0a54a','tora','',false),'#f0a54a',{apron:1,hat:1});
+  $('#hero').innerHTML=g}
+
+setInterval(()=>{if(!S)return;if(!paused&&!modal&&!document.hidden){for(let i=0;i<speed;i++)tick(.05)}render()},50);
+let pDown=false;$('#pbody').addEventListener('pointerdown',()=>pDown=true);addEventListener('pointerup',()=>setTimeout(()=>pDown=false,50));
+setInterval(()=>{if(S){checkAch();checkChapter();if(!pDown&&tab==='staff')renderPanel()}},1500);
+
+/* ---------- マルチプレイ（商店街・ランキング） ---------- */
+let room=null,db=null,user=null,myUid=null,myPeer=null,peers=[],rank=[],cool=0,gotFrom={};
+function townHTML(){
+  let h='<div class="hint">同じページを開いている仲間のお店が並びます。差し入れ（相手に¥100）と応援（相手の来客が60秒アップ）を送れます。</div><h3>いま営業中のお店</h3>';
+  if(!room)h+='<p class="hint">この表示ではマルチプレイに接続できません。共有されたページをサインインして開くと使えます。</p>';
+  else{const list=peers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.shop);
+    if(!list.length)h+='<p class="hint">まだ誰もいません。このページを仲間に共有してみよう。</p>';
+    h+=list.map(p=>{const pr=p.presence,me=p.sameTab;return`<div class="row"><div class="ic">${catSVG('#f0a54a','tora','',false)}</div><div class="tx"><b>${esc(pr.shop)}${me?' <span class="tag">あなた</span>':''}</b><small>${esc(CH[clamp(+pr.chap||0,0,4)].n)} ・ ${esc(pr.day)}日目 ・ ★${esc(pr.rep)}</small></div>${me?'':`<div style="display:flex;flex-direction:column;gap:6px"><button data-act="gift" data-peer="${esc(p.peer)}" ${Date.now()<cool?'disabled':''}>差し入れ</button><button class="ghost" data-act="cheer" data-peer="${esc(p.peer)}" ${Date.now()<cool?'disabled':''}>応援</button></div>`}</div>`}).join('')}
+  h+='<h3>累計売上ランキング</h3>';
+  if(!db)h+='<p class="hint">ランキングはサインインして開くと表示されます。</p>';
+  else if(!rank.length)h+='<p class="hint">まだ記録がありません。1日を終えると載ります。</p>';
+  else h+=rank.map((r,i)=>`<div class="row"><b style="width:28px">${i+1}</b><div class="tx"><b>${esc(r.shop)}${r.id===myUid?' <span class="tag">あなた</span>':''}</b><small>評論家 ${stars(clamp(+r.critic||0,0,3))} ・ ${esc(r.day)}日目</small></div><span class="price">${yen(+r.total||0)}</span></div>`).join('');
+  return h}
+async function sendTown(kind,peer){
+  if(!room||Date.now()<cool)return;cool=Date.now()+30000;
+  try{await room.emit(kind,{to:peer});log(kind==='gift'?'差し入れを届けた！':'応援を送った！')}
+  catch(e){log(e&&e.code==='not_permitted'?'閲覧のみの権限では送れません':'送信できませんでした');cool=0}
+  setTimeout(()=>{if(tab==='town')renderPanel()},30100)}
+function shopOf(peer){const p=peers.find(x=>x.peer===peer);return p&&p.presence&&p.presence.shop?String(p.presence.shop).slice(0,12):'どこかのお店'}
+function presenceTick(){
+  if(!room||!S)return;const d={shop:S.name,chap:S.chap,day:S.day,rep:S.rep.toFixed(1)},k=JSON.stringify(d);
+  if(k===lastPresence)return;lastPresence=k;room.presence(d).catch(()=>{})}
+function writeRank(){if(db&&myUid&&S)db.doc('ranking/'+myUid).set({shop:S.name.slice(0,12),total:Math.round(S.st.total),critic:S.st.critic,day:S.day,rep:+S.rep.toFixed(2),t:Date.now()}).catch(()=>{})}
+(async()=>{
+  if(!window.claude||!window.claude.use)return;
+  try{user=await window.claude.use('user');if(user)myUid=await user.id()}catch(e){}
+  try{db=await window.claude.use('db')}catch(e){}
+  if(db){
+    db.collection('ranking').orderBy('total','desc').limit(20).onSnapshot(s=>{rank=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(tab==='town')renderPanel()},()=>{});
+    if(myUid)db.doc('data/users/'+myUid+'/save').get().then(d=>{if(d.exists){try{const v=JSON.parse(d.data().json);cloud=v;$('#bCont').hidden=false}catch(e){}}}).catch(()=>{})}
+  try{room=await window.claude.use('room')}catch(e){}
+  if(room){
+    room.onPeers(ch=>{peers=ch.peers.slice();const me=peers.find(p=>p.sameTab);if(me)myPeer=me.peer;
+      const n=peers.filter(p=>p.kind==='viewer'&&!p.sameTab&&p.presence&&p.presence.shop).length;
+      const c=$('#cOnline');c.hidden=false;c.textContent='商店街 '+(n+1)+'店';if(tab==='town')renderPanel()},()=>{});
+    const recv=(m,kind)=>{
+      if(!S||m.sameTab||!m.data||m.data.to!==myPeer)return;
+      const k=m.peer+kind;if(gotFrom[k]&&Date.now()-gotFrom[k]<25000)return;gotFrom[k]=Date.now();
+      if(kind==='gift'){S.money+=100;log('「'+shopOf(m.peer)+'」から差し入れ（新鮮なお魚）が届いた！ +¥100')}
+      else{S.cheerUntil=Date.now()+60000;log('「'+shopOf(m.peer)+'」から応援が届いた！60秒間お客さんが増える')}};
+    room.on('gift',m=>recv(m,'gift'),()=>{});room.on('cheer',m=>recv(m,'cheer'),()=>{});
+    lastPresence='';presenceTick()}
+  renderPanel()})();
+}
+</script>
+<script>
+  // ===== 合言葉設定（ほかのページと共通） =====
+  (() => {
+    const CORRECT_PASSCODE = "neko";
+    function unlockGame() {
+      const input = document.getElementById("passcode-input").value;
+      if (input === CORRECT_PASSCODE) {
+        try { localStorage.setItem('neko-unlocked', '1') } catch (e) {}
+        document.documentElement.classList.add('unlocked');
+      } else {
+        document.getElementById("error-msg").textContent = "合言葉が違います。";
+      }
+    }
+    document.getElementById("passcode-btn").addEventListener("click", unlockGame);
+    document.getElementById("passcode-input").addEventListener("keydown", e => { if (e.key === "Enter") unlockGame() });
+  })();
+</script>
+<script>
+  // ===== BGM（bgm.mp3 をくり返し再生。ほかのページと共通） =====
+  (() => {
+    const BGM_FILE = 'bgm.mp3', VOLUME = 0.4;
+    const a = new Audio(BGM_FILE);
+    a.loop = true; a.volume = VOLUME; a.preload = 'auto';
+    const btn = document.getElementById('bgmBtn');
+    let on = true;
+    try { on = localStorage.getItem('bgm-on') !== '0' } catch (e) {}
+    a.addEventListener('loadedmetadata', () => {
+      try { const s = +sessionStorage.getItem('bgm-time'); if (s > 0 && s < a.duration) a.currentTime = s } catch (e) {}
+    }, { once: true });
+    addEventListener('pagehide', () => { try { sessionStorage.setItem('bgm-time', a.currentTime) } catch (e) {} });
+    const show = () => { btn.textContent = on ? '♪ BGM オン' : '♪ BGM オフ'; btn.setAttribute('aria-pressed', on) };
+    const start = e => {
+      if (e && e.target === btn) return;
+      if (on && a.paused && document.documentElement.classList.contains('unlocked')) a.play().catch(() => {});
+    };
+    btn.addEventListener('click', () => {
+      on = !on;
+      try { localStorage.setItem('bgm-on', on ? '1' : '0') } catch (e) {}
+      if (on) a.play().catch(() => {}); else a.pause();
+      show();
+    });
+    ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => addEventListener(ev, start));
+    show();
+  })();
+</script>
+</body>
+</html>
