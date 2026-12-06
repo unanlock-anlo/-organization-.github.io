@@ -8,6 +8,9 @@
     // 合言葉を入力済みなら、最初から入力画面を出さない（ほかのページと共通）
     try { if (localStorage.getItem('neko-unlocked') === '1') document.documentElement.classList.add('unlocked') } catch (e) {}
   </script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -70,7 +73,7 @@ button.ghost{background:var(--cream);color:var(--ink)}
     <span class="chip">所持金 <b id="cMoney">¥500</b></span>
     <span class="chip">評判 <b id="cRep">★1.0</b></span>
     <span class="chip">衛生 <b id="cHyg">100%</b></span>
-    <span class="chip" id="cOnline" hidden></span>
+    <span class="chip" id="cOnline" hidden></span><span class="chip" id="cCoop" hidden></span>
     <div class="ctrl"><button id="bTheme" aria-label="テーマカラー">色</button><button id="bPause" aria-label="一時停止">II</button><button id="bS1" class="on">x1</button><button id="bS2">x2</button></div>
   </div>
   <div class="goal" id="cGoal">目標：</div>
@@ -151,6 +154,7 @@ input[type=range]{width:100%;accent-color:var(--rose)}
 .title .hero{width:100%;max-width:300px;height:auto;margin:0 auto;display:block}
 .title h1{font-size:40px;line-height:1.05;margin:4px 0;color:var(--rose)}
 .title input{font:inherit;font-size:16px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--ol);background:#fff;color:#5a3527;text-align:center;margin:10px 0}
+.coop{margin-top:14px;padding-top:12px;border-top:2px dashed var(--line)}.coop h3{margin:0 0 4px;font-size:16px}.coop p{font-size:12px;color:var(--sub)}.coop button{width:100%}.coop input{margin:6px 0 8px}.coopmsg{min-height:1.4em;font-weight:800}
 .foot{max-width:1320px;margin:18px auto 30px;padding:0 max(3vw,12px);font-size:12px;color:var(--sub)}
 </style>
 <div class="ov title" id="title">
@@ -160,8 +164,15 @@ input[type=range]{width:100%;accent-color:var(--rose)}
     <p>ボロ屋台から「ねこミシュラン三ツ星」をめざそう。</p>
     <input id="nameIn" maxlength="12" value="ねこ亭" aria-label="お店の名前">
     <div class="btns"><button id="bNew">新しくはじめる</button><button id="bCont" class="ghost" hidden>つづきから</button></div>
+    <div class="coop">
+      <h3>2人で同じお店（協力プレイ）</h3>
+      <p>同じあいことばを入れた人どうしで、ひとつのお店を一緒に遊べます。お店はあいことばごとに保存されます。</p>
+      <input id="roomIn" maxlength="20" placeholder="あいことば（例：ねこ123）" aria-label="協力プレイのあいことば">
+      <button id="bJoin">あいことばで入る</button>
+      <p id="coopMsg" class="coopmsg">通信の準備中…</p>
+    </div>
     <nav class="pages" aria-label="ほかのゲーム"><a href="index.html">1. はっぴーねこ</a><a href="about01.html">2. スイカ</a></nav>
-    <p style="font-size:12px;color:var(--sub);margin-top:12px">セーブは1日の終わりに自動で行われます。同じページを開いている仲間とは「商店街」タブで交流できます。</p>
+    <p style="font-size:12px;color:var(--sub);margin-top:12px">セーブは1日の終わりに自動で行われます。ほかのプレイヤーとは「商店街」タブで交流できます。</p>
   </div>
 </div>
 <div class="ov" id="modal" hidden><div class="box" id="mbox"></div></div>
@@ -192,13 +203,17 @@ const R=[
  {id:'r10',n:'中華そば四つ葉',p:760,t:7,tag:'fish'},
  {id:'r11',n:'バターチキンカレー',p:850,t:7,tag:'cheese'},
  {id:'r12',n:'フィッシュ＆チップス',p:950,t:8,tag:'fish'},
- {id:'r13',n:'牛肉炖西红柿',p:1100,t:9,tag:'meat'}];
+ {id:'r13',n:'牛肉炖西红柿',p:1100,t:9,tag:'meat'},
+ {id:'r14',n:'ベーグル',p:280,t:3,tag:'grain'}];
 /* 新メニュー解放：¥1,000〜¥1,000,000 を11段階（約2倍ずつ） */
 const UNL=[1000,2000,4000,8000,16000,32000,63000,125000,250000,500000,1000000];
 const unlockCost=()=>UNL[Math.min(UNL.length-1,Math.max(0,S.unl.length-2))];
 /* 季節ごとの旬の食材：その系統の料理は満足度+8、人気アップ */
 const SEASON_TAG=['grain','fish','meat','cheese'];
 const RM=Object.fromEntries(R.map(r=>[r.id,r]));
+/* オリジナルメニュー（研究で追加）を、レシピ一覧に反映する */
+function syncCustom(){for(let i=R.length-1;i>=0;i--)if(R[i].custom){delete RM[R[i].id];R.splice(i,1)}
+  (S.custom||[]).forEach(c=>{const r=Object.assign({custom:true},c);R.push(r);RM[r.id]=r;if(!S.rec[r.id])S.rec[r.id]={on:true,p:1,n:0}})}
 const TAGN={fish:'魚介',meat:'肉',grain:'麺・ごはん',cheese:'乳製品',sweet:'甘いもの'};
 const TAGC={fish:'#8fb8d8',meat:'#c9774a',grain:'#f4e2b0',cheese:'#f6cf52',sweet:'#f3a6b8'};
 const B={
@@ -214,10 +229,10 @@ const F={
  counter:{n:'カフェ席',cost:500,seat:1,bon:{},d:'ふつうの席'},
  box:{n:'段ボール個室',cost:2000,seat:1,bon:{mouse:10,cat:8},d:'ねこ+8・ネズミが安心'},
  kotatsu:{n:'こたつ席',cost:27000,seat:1,bon:{dog:15,_:5},d:'イヌ+15・ほか+5'},
- tower:{n:'キャットタワー席',cost:100000,seat:1,bon:{bird:15,cat:8},d:'トリ+15・ねこ+8'},
+ tower:{n:'キャットタワー席',cost:60000,seat:1,bon:{bird:15,cat:8},d:'トリ+15・ねこ+8'},
  bed:{n:'お昼寝ベッド',cost:7000,d:'店員の昼寝回復が3倍'},
  plant:{n:'観葉植物',cost:5000,d:'満足度+2（5個まで）・毛玉-10%'},
- maneki:{n:'招き猫',cost:100000,d:'来客+15%（2個まで）'}};
+ maneki:{n:'招き猫',cost:60000,d:'来客+15%（2個まで）'}};
 const SP={
  cat:{n:'ねこ',like:['fish','sweet'],seat:'段ボール個室',w:[60,45,40,35],body:'#a3a8ae'},
  dog:{n:'イヌ',like:['meat'],seat:'こたつ席',w:[28,25,25,25],body:'#c88b52'},
@@ -385,7 +400,9 @@ function rate(){
 function aura(){return S.staff.reduce((s,c)=>s+(c.mood>40&&c.state!=='sleep'?(B[c.breed].aura||0):0),0)}
 
 /* ---------- ログ・モーダル ---------- */
-function log(t){const el=$('#log'),d=document.createElement('div');d.textContent=t;el.prepend(d);while(el.children.length>6)el.lastChild.remove()}
+let logBuf=[];
+function renderLog(){const el=$('#log');el.innerHTML='';logBuf.forEach(t=>{const d=document.createElement('div');d.textContent=t;el.appendChild(d)})}
+function log(t){logBuf.unshift(String(t));logBuf=logBuf.slice(0,6);renderLog()}
 const mq=[];
 function showModal(title,html,btns){
   if(modal){mq.push([title,html,btns]);return}
@@ -397,7 +414,7 @@ function showModal(title,html,btns){
 /* ---------- お客 ---------- */
 /* 歩行：グリッド上の最短経路（家具はよける）。y=0 は厨房で、右端の列だけ通路 */
 function bfs(sx,sy,tx,ty,staff){
-  const [w,h]=size(),ok=(x,y)=>{if(x<0||y<0||x>=w||y>=h)return false;if(x===tx&&y===ty)return true;if(y===0)return staff&&x===w-1;return !S.furn.some(f=>f.x===x&&f.y===y)};
+  const [w,h]=size(),ok=(x,y)=>{if(x<0||y<0||x>=w||y>=h)return false;if(x===tx&&y===ty)return true;if(y===0)return staff&&(x===w-1||x===0);return !S.furn.some(f=>f.x===x&&f.y===y)};
   const prev=new Map([[sx+','+sy,null]]),q=[[sx,sy]];
   while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty){const out=[];let k=x+','+y;while(k){const [a,b]=k.split(',').map(Number);out.unshift([a+.5,b+.5]);k=prev.get(k)}return out}
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(!prev.has(k)&&ok(nx,ny)){prev.set(k,x+','+y);q.push([nx,ny])}}}
@@ -407,25 +424,31 @@ function stepPath(o,dt,spd){let d=spd*dt;o.wt=(o.wt||0)+dt;
     if(Math.abs(dx-dy)>.02)o.face=dx-dy<0?-1:1;
     if(L<=d){o.px=tx;o.py=ty;o.path.shift();d-=L}else{o.px+=dx/L*d;o.py+=dy/L*d;d=0}}
   return !o.path.length}
-const home=s=>[S.staff.indexOf(s)+.5,.2];
+const home=s=>[S.staff.indexOf(s)+1.5,.2];
+/* 厨房（左右の出入口のうち近いほう）から目的のマスまでの道順 */
+function kitchenRoute(s,tx,ty){const [w]=size(),hx=home(s)[0];let best=null;
+  for(const ex of [0,w-1]){const p=bfs(ex,0,tx,ty,true);if(!p)continue;const c=Math.abs(hx-(ex+.5))+p.length;if(!best||c<best.c)best={c,path:[[ex+.5,.2]].concat(p)}}
+  return best?best.path:null}
 function leave(c){
   if(!c.seat){c.state='gone';return}
   const [w,h]=size(),f=c.seat;c.px=f.x+.5;c.py=f.y+.5;
   c.path=(bfs(f.x,f.y,w-1,h-1)||[[w-.5,h-.5]]).concat([[w+.62,h-.55],[w+1.4,h-.2]]);c.seat=null;c.state='exit'}
 function startReturn(s){
   const [w]=size(),tx=clamp(Math.floor(s.px),0,w-1),ty=clamp(Math.floor(s.py),0,size()[1]-1);
-  s.path=(bfs(tx,ty,w-1,0,true)||[[w-.5,.5]]).concat([[w-.5,.2],home(s)]);s.state='return';s.target=null}
+  const hx=home(s)[0];let best=null;
+  for(const ex of [0,w-1]){const p=bfs(tx,ty,ex,0,true);if(!p)continue;const c=p.length+Math.abs(hx-(ex+.5));if(!best||c<best.c)best={c,path:p.concat([[ex+.5,.2],home(s)])}}
+  s.path=best?best.path:[[w-.5,.5],[w-.5,.2],home(s)];s.state='return';s.target=null}
 function freeSeats(){const [w,h]=size();return S.furn.filter(f=>F[f.id].seat&&f.x<w&&f.y<h&&!cust.some(c=>c.seat===f)&&bfs(w-1,h-1,f.x,f.y))}
 /* 家具を置いても通り道が残るか：入口(右手前)と厨房の出入口(右奥)がつながり、全ての席とベッドの隣まで行けること */
-function canPlace(x,y){
-  const [w,h]=size(),E=[w-1,h-1],K=[w-1,1];
+function canPlace(x,y,id,ign){
+  const [w,h]=size(),E=[w-1,h-1],K=[w-1,1],K2=[0,1];
   if(y<1||x>=w||y>=h)return false;
-  if((x===E[0]&&y===E[1])||(x===K[0]&&y===K[1]))return false;
-  const fu=S.furn.concat([{x,y,id:placing||(movingF&&movingF.id)||'plant'}]),blocked=(a,b)=>fu.some(f=>f.x===a&&f.y===b);
-  if(blocked(E[0],E[1])||blocked(K[0],K[1]))return false;
+  if((x===E[0]&&y===E[1])||(x===K[0]&&y===K[1])||(x===K2[0]&&y===K2[1]))return false;
+  const fu=S.furn.filter(f=>!(ign&&f.x===ign.x&&f.y===ign.y)).concat([{x,y,id:id||'plant'}]),blocked=(a,b)=>fu.some(f=>f.x===a&&f.y===b);
+  if(blocked(E[0],E[1])||blocked(K[0],K[1])||blocked(K2[0],K2[1]))return false;
   const seen=new Set([E.join()]),q=[E];
   while(q.length){const [a,b]=q.shift();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const na=a+dx,nb=b+dy,k=na+','+nb;if(na<0||nb<1||na>=w||nb>=h||seen.has(k)||blocked(na,nb))continue;seen.add(k);q.push([na,nb])}}
-  if(!seen.has(K.join()))return false;
+  if(!seen.has(K.join())||!seen.has(K2.join()))return false;
   return fu.filter(f=>f.x<w&&f.y<h&&(F[f.id].seat||f.id==='bed')).every(f=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen.has((f.x+dx)+','+(f.y+dy))))}
 function spawn(vip){
   const q=cust.filter(c=>c.state==='queue').length;if(q>=4&&!vip){S.today.lost++;S.rep-=.01;return}
@@ -482,7 +505,7 @@ function staffTick(s,dt){
   if(s.state==='clean'){
     const hi=S.hair.findIndex(q=>q.x===s.target.x&&q.y===s.target.y);
     if(hi<0&&!(s.t>0)){startReturn(s);return}
-    if(s.t>0){s.t-=dt;if(s.t<=0){const k=S.hair.findIndex(q=>q.x===s.target.x&&q.y===s.target.y);if(k>=0){S.hair.splice(k,1);S.st.clean++;pop(s.target,'ピカピカ！')}startReturn(s)}return}
+    if(s.t>0){s.t-=dt;if(s.t<=0){const k=S.hair.findIndex(q=>q.x===s.target.x&&q.y===s.target.y);if(k>=0){S.hair.splice(k,1);S.st.clean++;pop(s.target,'ピカピカ！')}if(!nextClean(s))startReturn(s)}return}
     s.sta-=.3*dt;if(stepPath(s,dt,2.6))s.t=.8;return}
   const whim=(.003+(100-s.mood)/100*.012)*dt;
   if(Math.random()<whim){
@@ -494,10 +517,10 @@ function staffTick(s,dt){
     const c=cust.find(k=>k.cook===s.id);if(!c){s.state='idle';return}
     c.prog+=staffSpeed(s)*dt;s.sta-=1.2*(b.drain||1)*dt;s.mood-=.25*dt;
     if(c.prog>=RM[c.dish].t){c.state='serving';c.cook=null;
-      const [w]=size(),f=c.seat,p=bfs(w-1,0,f.x,f.y,true);
+      const f=c.seat,p=kitchenRoute(s,f.x,f.y);
       [s.px,s.py]=home(s);s.target=c.id;s.state='serve';
       if(p&&p.length>1){const a=p[p.length-2],b=p[p.length-1];p[p.length-1]=[a[0]+(b[0]-a[0])*.5,a[1]+(b[1]-a[1])*.5]}
-      s.path=[[w-.5,.2]].concat(p||[[f.x+.5,f.y+.1]]);return}
+      s.path=p||[[f.x+.5,f.y+.1]];return}
     if(s.sta<=0){if(c.cook===s.id)c.cook=null;sleep(s,6);log(s.name+'はつかれて眠ってしまった')}
     return}
   s.sta=Math.min(100,s.sta+.6*dt);s.mood=Math.min(100,s.mood+.15*dt);
@@ -505,8 +528,17 @@ function staffTick(s,dt){
   if(b.clean&&S.hair.length&&s.sta>10&&(!o||hyg()<70)){
     const taken=S.staff.filter(k=>k.state==='clean'&&k.target).map(k=>k.target.x+','+k.target.y);
     const [w]=size(),hs=S.hair.filter(q=>!taken.includes(q.x+','+q.y)).sort((a,c)=>(a.x+a.y)-(c.x+c.y));
-    for(const q of hs){const p=bfs(w-1,0,q.x,q.y,true);if(p){[s.px,s.py]=home(s);s.state='clean';s.target={x:q.x,y:q.y};s.t=0;s.path=[[w-.5,.2]].concat(p);return}}}
+    for(const q of hs){const p=kitchenRoute(s,q.x,q.y);if(p){[s.px,s.py]=home(s);s.state='clean';s.target={x:q.x,y:q.y};s.t=0;s.path=p;return}}}
   if(o&&s.sta>10){o.cook=s.id;s.state='cook'}}
+/* キレイ好き：近くに次の毛玉があれば、厨房に戻らずそのまま掃除に向かう */
+function nextClean(s){
+  if(s.sta<=10||!S.hair.length)return false;
+  const [w,h]=size(),tx=clamp(Math.floor(s.px),0,w-1),ty=clamp(Math.floor(s.py),0,h-1);
+  const taken=S.staff.filter(k=>k!==s&&k.state==='clean'&&k.target).map(k=>k.target.x+','+k.target.y);
+  let best=null;
+  for(const q of S.hair){if(taken.includes(q.x+','+q.y))continue;const p=bfs(tx,ty,q.x,q.y,true);if(p&&(!best||p.length<best.p.length))best={q,p}}
+  if(!best)return false;
+  s.target={x:best.q.x,y:best.q.y};s.path=best.p;s.t=0;return true}
 function sleep(s,t){s.state='sleep';s.t=t;
   const used=S.staff.filter(k=>k!==s&&k.state==='sleep'&&k.bed).map(k=>k.bed.x+','+k.bed.y);
   const bd=S.furn.find(f=>f.id==='bed'&&f.y>0&&f.x<size()[0]&&f.y<size()[1]&&!used.includes(f.x+','+f.y));
@@ -551,7 +583,7 @@ function endDay(){
   const t=S.today,day=S.day;
   S.cand=[0,1,2].map(()=>{const k=rnd(Object.keys(B));return mkStaff(k,1+Math.floor(Math.random()*Math.random()*4))});
   const sea=season();if(!S.st.seasons.includes(sea))S.st.seasons.push(sea);
-  checkAch();
+  checkAch();log(day+'日目 終了：売上 '+yen(t.sales)+' ・ 来店 '+t.cust+'人');
   showModal(day+'日目 終了',`<table><tr><td>来店数</td><td>${t.cust}人</td></tr><tr><td>帰ってしまった客</td><td>${t.lost}人</td></tr><tr><td>売上</td><td>${yen(t.sales)}</td></tr><tr><td>食材費</td><td>-${yen(t.cost)}</td></tr><tr><td>店員のお給料</td><td>-${yen(wages)}</td></tr><tr><td><b>今日の利益</b></td><td><b>${yen(t.sales-t.cost-wages)}</b></td></tr><tr><td>評判</td><td>★${S.rep.toFixed(2)}</td></tr></table><p style="font-size:12px;color:var(--sub)">セーブしました。雇える店員の候補が入れ替わりました。</p>`,
    [{l:'次の日へ',f:()=>renderPanel()}]);
   checkChapter();nextDay()}
@@ -608,11 +640,12 @@ function renderScene(){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const f=S.furn.find(k=>k.x===x&&k.y===y),occ=f&&cust.some(c=>c.seat===f);
     let fill=y===0?((x%2)?T.wa:'#fff8f3'):((x+y)%2?T.fl[0]:T.fl[1]),st=`stroke="${T.fl[2]}" stroke-width="1"`;
-    if(y>0&&(placing||movingF)&&!f&&canPlace(x,y)){st=`stroke="${T.ac}" stroke-width="2.4" stroke-dasharray="5 4"`;fill='#fff3f5'}
+    if(y>0&&(placing||movingF)&&!f&&canPlace(x,y,placing||(movingF&&movingF.id),movingF&&S.furn.find(k=>k.x===movingF.x&&k.y===movingF.y))){st=`stroke="${T.ac}" stroke-width="2.4" stroke-dasharray="5 4"`;fill='#fff3f5'}
+    if(y>0&&movingF&&x===movingF.x&&y===movingF.y)st=`stroke="#4aa3df" stroke-width="3.4"`;
     if(y>0&&movingMode&&!movingF&&f&&!occ)st=`stroke="#4aa3df" stroke-width="2.4" stroke-dasharray="5 4"`;
     if(y>0&&removing&&f&&!occ)st=`stroke="#d64545" stroke-width="2.4" stroke-dasharray="5 4"`;
     g+=`<polygon class="tl" data-x="${x}" data-y="${y}" points="${pts([P(x,y),P(x+1,y),P(x+1,y+1),P(x,y+1)])}" fill="${fill}" ${st}/>`;
-    if(!f&&x===w-1&&(y===1||y===h-1)){const [tx,ty]=P(x+.5,y+.5);g+=`<text class="ob" x="${tx}" y="${ty+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#c9a58a">${y===1?'厨房口':'入口'}</text>`}
+    if(!f&&((x===w-1&&(y===1||y===h-1))||(x===0&&y===1))){const [tx,ty]=P(x+.5,y+.5);g+=`<text class="ob" x="${tx}" y="${ty+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#c9a58a">${y===1?'厨房口':'入口'}</text>`}
     if(y>0)g+=`<line class="ob" x1="${P(x+.5,y)[0]}" y1="${P(x+.5,y)[1]}" x2="${P(x+.5,y+1)[0]}" y2="${P(x+.5,y+1)[1]}" stroke="${T.fl[3]}" stroke-width="1"/>`}
   // ラグ
   if(h>2){const [a,b]=P(w/2,(h+1)/2),r=Math.min(w,h-1)*.36;g+=`<g class="ob"><ellipse cx="${a}" cy="${b}" rx="${r*TW*.707}" ry="${r*TH*.707}" fill="${T.rug}" ${SK}/><ellipse cx="${a}" cy="${b}" rx="${r*TW*.6}" ry="${r*TH*.6}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 6"/><path d="M${a-8},${b} l4,-3 l4,3 l4,-3 l4,3" stroke="#fff" stroke-width="2" fill="none" transform="translate(-4 0)"/></g>`}
@@ -638,14 +671,14 @@ function renderScene(){
     items.push({d:.6,s:st})});
   // 厨房カウンター
   // 厨房カウンター（低め）＋飾り
-  const CH_=20,ce=w-1.04,ntk=S.clock>=1080;
-  let kc=`<g class="ob">`+box((w-1)/2,.56,(w-1)/2-.04,.2,0,CH_,'#fff8f3',T.m,T.mb);
-  for(let u=.25;u<ce;u+=.25){const [a,b]=P(u,.76,3),[c,d]=P(u,.76,CH_-4);kc+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${T.mb}" stroke-width="1.2" opacity=".7"/>`}
-  kc+=poly([P(.04,.36,CH_),P(ce,.36,CH_),P(ce,.76,CH_),P(.04,.76,CH_)],'#fff8f3')+`<polyline points="${pts([P(.04,.76,CH_),P(ce,.76,CH_),P(ce,.36,CH_)])}" fill="none" stroke="#c98f6a" stroke-width="3"/>`;
-  const cooking=new Set();S.staff.slice(0,w-1).forEach((s,i)=>{if(s.state==='cook')cooking.add(i)});
-  for(let i=0;i<w-1;i++){const x=i+.5,[a,b]=P(x,.56,CH_);
+  const CH_=20,cs=1.04,ce=w-1.04,ntk=S.clock>=1080;
+  let kc=`<g class="ob">`+box(w/2,.56,(w-2)/2-.04,.2,0,CH_,'#fff8f3',T.m,T.mb);
+  for(let u=1.25;u<ce;u+=.25){const [a,b]=P(u,.76,3),[c,d]=P(u,.76,CH_-4);kc+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${T.mb}" stroke-width="1.2" opacity=".7"/>`}
+  kc+=poly([P(cs,.36,CH_),P(ce,.36,CH_),P(ce,.76,CH_),P(cs,.76,CH_)],'#fff8f3')+`<polyline points="${pts([P(cs,.36,CH_),P(cs,.76,CH_),P(ce,.76,CH_),P(ce,.36,CH_)])}" fill="none" stroke="#c98f6a" stroke-width="3"/>`;
+  const cooking=new Set();S.staff.slice(0,w-2).forEach((s,i)=>{if(s.state==='cook')cooking.add(i)});
+  for(let i=0;i<w-2;i++){const x=i+1.5,[a,b]=P(x,.56,CH_);
     if(cooking.has(i)){kc+=cyl(x,.56,.12,CH_,10,'#9aa8b5','#c7d1da')+`<path d="M${a-4},${b-14} q-4,-6 0,-11 q4,-5 0,-10 M${a+4},${b-14} q-4,-6 0,-11 q4,-5 0,-10" stroke="#fff" stroke-width="2" fill="none" opacity=".9"/>`;continue}
-    if(i===w-2)continue;
+    if(i===w-3)continue;
     if(i<S.staff.length){kc+=`<ellipse cx="${a}" cy="${b}" rx="9" ry="4.5" fill="#fff" ${SK}/>`;continue}
     const k=i%3;
     if(k===0)kc+=`<ellipse cx="${a}" cy="${b}" rx="11" ry="5" fill="#d9a26c" ${SK}/><path d="M${a-10},${b-2} a10,12 0 0,1 20,0Z" fill="rgba(220,240,255,.7)" ${SK}/><path d="M${a-6},${b-3} h12 v-5 h-12Z" fill="${T.m}"/><circle cx="${a}" cy="${b-9}" r="2" fill="${T.ac}"/>`;
@@ -695,7 +728,7 @@ function render(){
   $('#cDay').textContent=`${S.day}日目 ${SEASONS[season()]} ${Math.min(h,23)}:${String(m).padStart(2,'0')}${S.clock>=1260?' 閉店':''}`;
   $('#cMoney').textContent=yen(S.money);$('#cRep').textContent='★'+S.rep.toFixed(1);$('#cHyg').textContent=hyg()+'%';
   $('#cGoal').textContent='第'+(S.chap+1)+'章の目標：'+CH[S.chap].g+(Date.now()<S.cheerUntil?'　｜　商店街から応援が届いて来客アップ中！':'')+'　｜　季節：'+SEASON_EV[season()]+'（旬：'+TAGN[SEASON_TAG[season()]]+'）';
-  $('#hint2').textContent=movingF?F[movingF.id].n+'の移動先をクリック（Escでやめる）':movingMode?'移動モード：動かしたい家具をクリック':placing?F[placing].n+'を置くマスをクリック':removing?'撤去する家具をクリック':'店員をクリックでなでる ・ 毛玉は右クリックでそうじ';
+  $('#hint2').textContent=net.role==='guest'&&hostModal?'店長役が選択中です…':movingF?F[movingF.id].n+'の移動先をクリック（Escでやめる）':movingMode?'移動モード：動かしたい家具をクリック':placing?F[placing].n+'を置くマスをクリック':removing?'撤去する家具をクリック':'店員をクリックでなでる ・ 毛玉は右クリックでそうじ';
   renderScene();
   $('#staffbar').innerHTML=S.staff.map(s=>{
     const lab={idle:'ひまそう',cook:'調理中',sleep:'おねむ',groom:'毛づくろい中',serve:'配膳中',return:'もどり中',clean:'そうじ中'}[s.state]||'';
@@ -706,13 +739,21 @@ function renderPanel(){
   if(!S)return;const P_=$('#pbody');let h='';
   if(tab==='staff'){
     h+=`<div class="hint">店員 ${S.staff.length} / ${CAP[S.exp]}匹（店を広げると増やせます）。きげんが低いと気まぐれを起こしやすくなります。</div><h3>いまの店員</h3>`;
-    h+=S.staff.map(s=>{const b=B[s.breed];return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>経験 ${s.xp}/${s.lv*10} ・ 日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div>${S.staff.length>1?`<button class="ghost" data-act="fire" data-id="${s.id}">お別れ</button>`:''}</div>`}).join('');
-    h+='<h3>雇える候補（毎日入れ替わり）</h3>'+S.cand.map((s,i)=>{const b=B[s.breed],cost=Math.round(b.cost*(1+.3*(s.lv-1)));return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div><button data-act="hire" data-i="${i}" ${S.money<cost||S.staff.length>=CAP[S.exp]?'disabled':''}>${yen(cost)}</button></div>`}).join('')+(S.cand.length?'':'<p class="hint">1日目の終わりに候補がやってきます。</p>')}
+    h+=S.staff.map(s=>{const b=B[s.breed];return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>経験 ${s.xp}/${s.lv*10} ・ 日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div><button class="ghost" data-act="rename" data-id="${s.id}">名前</button>${S.staff.length>1?`<button class="ghost" data-act="fire" data-id="${s.id}">お別れ</button>`:''}</div>`}).join('');
+    h+='<h3>雇える候補（毎日入れ替わり）</h3>'+S.cand.map((s,i)=>{const b=B[s.breed],cost=Math.round(b.cost*(1+.3*(s.lv-1)));return`<div class="row"><div class="ic">${catSVG(b.c,b.pat,b.eye,false)}</div><div class="tx"><b>${esc(s.name)}（${b.n}） Lv${s.lv}</b><small>${b.d}<br>日給 ${yen(b.wage*(1+.1*(s.lv-1)))}</small></div><button data-act="hire" data-sid="${s.id}" ${S.money<cost||S.staff.length>=CAP[S.exp]?'disabled':''}>${yen(cost)}</button></div>`}).join('')+(S.cand.length?'':'<p class="hint">1日目の終わりに候補がやってきます。</p>')}
   if(tab==='menu'){
     h+='<div class="hint">安くするとお客が増えて満足度も上がり、高くすると1皿の利益が増えます（食材費は基本価格の30%）。</div>';
     const sea=season(),nc=unlockCost();
     h+=`<div class="hint">次の新メニュー研究：<b>${yen(nc)}</b>（研究するたびに高くなります） ・ 旬の食材：<b>${TAGN[SEASON_TAG[sea]]}</b></div>`;
-    R.forEach(r=>{const st=S.rec[r.id],seaTag=r.tag===SEASON_TAG[sea]?'<span class="tag">旬</span>':'';
+    const fs='font:inherit;font-size:16px;padding:6px 8px;border-radius:10px;border:2px solid var(--ol);background:#fff;color:#5a3527;min-height:40px';
+    h+=`<div class="hint" style="border-style:solid;background:var(--card)"><b style="color:var(--ink);font-size:14px">オリジナルメニューを研究する</b>（研究費 ${yen(nc)} ・ ${(S.custom||[]).length}/10品）
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px">
+        <input id="cuName" maxlength="12" placeholder="料理の名前（12文字まで）" style="${fs};grid-column:1/-1">
+        <select id="cuTag" style="${fs}" aria-label="系統">${Object.entries(TAGN).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+        <select id="cuP" style="${fs}" aria-label="基本価格">${Array.from({length:14},(_,i)=>200+i*100).map(v=>`<option value="${v}" ${v===400?'selected':''}>基本 ${yen(v)}</option>`).join('')}</select>
+        <button data-act="customAdd" style="grid-column:1/-1" ${S.money<nc||(S.custom||[]).length>=10?'disabled':''}>研究する</button>
+      </div><small>好きな名前で新しい料理を作れます。系統でお客の好みが決まり、高い料理ほど調理に時間がかかります。</small></div>`;
+    R.forEach(r=>{const st=S.rec[r.id],seaTag=(r.custom?'<span class="tag" style="background:var(--mint)">オリジナル</span>':'')+(r.tag===SEASON_TAG[sea]?'<span class="tag">旬</span>':'');
       if(!S.unl.includes(r.id)){h+=`<div class="row lock"><div class="tx"><b>${esc(r.n)}${seaTag}</b><small>${TAGN[r.tag]} ・ 基本 ${yen(r.p)} ・ 調理 ${r.t}秒</small></div><button data-act="unlock" data-id="${r.id}" ${S.money<nc?'disabled':''}>研究 ${yen(nc)}</button></div>`;return}
       h+=`<div class="row" style="flex-wrap:wrap"><label class="tx" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-act="toggle" data-id="${r.id}" ${st.on?'checked':''} style="width:20px;height:20px;accent-color:var(--rose)"><span><b>${esc(r.n)}${seaTag}</b><small>${TAGN[r.tag]} ・ 調理 ${r.t}秒 ・ 提供 ${st.n}回</small></span></label><span class="price" id="pr-${r.id}">${yen(r.p*st.p)}（${Math.round(st.p*100)}%）</span><input type="range" min="50" max="200" step="10" value="${Math.round(st.p*100)}" data-act="price" data-id="${r.id}" aria-label="${esc(r.n)}の価格"></div>`});
   }
@@ -730,10 +771,46 @@ function renderPanel(){
   if(tab==='town')h+=townHTML();
   P_.innerHTML=h}
 
+/* ---------- 操作（協力プレイでは店長役のブラウザで実行される） ---------- */
+const BLOCK='そこに置くと通り道がふさがってしまいます（回り道できる場所に置こう）';
+const bedBusy=f=>S.staff.some(s=>s.state==='sleep'&&s.bed&&s.bed.x===f.x&&s.bed.y===f.y);
+const unHair=(x,y)=>{const k=S.hair.findIndex(q=>q.x===x&&q.y===y);if(k>=0)S.hair.splice(k,1)};
+const ACT={
+  pet:a=>petCat(+a.id),
+  snack:a=>snack(+a.id),
+  clean:a=>{const k=S.hair.findIndex(q=>q.x===a.x&&q.y===a.y);if(k>=0){S.hair.splice(k,1);S.st.clean++;pop({x:a.x,y:a.y},'きれい！')}},
+  place:a=>{const it=F[a.id];if(!it||S.furn.some(f=>f.x===a.x&&f.y===a.y))return;if(S.money<it.cost){log('お金が足りない…');return}
+    if(!canPlace(a.x,a.y,a.id)){log(BLOCK);return}S.money-=it.cost;S.furn.push({x:a.x,y:a.y,id:a.id});unHair(a.x,a.y);log(it.n+'を置いた')},
+  remove:a=>{const f=S.furn.find(k=>k.x===a.x&&k.y===a.y);if(!f)return;if(cust.some(c=>c.seat===f)){log('お客さんが座っています');return}
+    if(bedBusy(f)){log('店員が寝ているので撤去できません');return}S.furn.splice(S.furn.indexOf(f),1);S.money+=F[f.id].cost/2;log(F[f.id].n+'を撤去した')},
+  move:a=>{const f=S.furn.find(k=>k.x===a.fx&&k.y===a.fy);if(!f||S.furn.some(k=>k.x===a.tx&&k.y===a.ty))return;
+    if(cust.some(c=>c.seat===f)){log('お客さんが座っているので動かせません');return}if(bedBusy(f)){log('店員が寝ているので動かせません');return}
+    if(!canPlace(a.tx,a.ty,f.id,f)){log(BLOCK);return}f.x=a.tx;f.y=a.ty;unHair(f.x,f.y);log(F[f.id].n+'を移動した')},
+  hire:a=>{const i=S.cand.findIndex(s=>s.id===+a.sid);if(i<0)return;const s=S.cand[i],cost=Math.round(B[s.breed].cost*(1+.3*(s.lv-1)));
+    if(S.money<cost||S.staff.length>=CAP[S.exp])return;S.money-=cost;S.staff.push(s);S.cand.splice(i,1);log(s.name+'（'+B[s.breed].n+'）が仲間になった！')},
+  custom:a=>{const n=String(a.name||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12),tag=TAGN[a.tag]?a.tag:'grain',p=clamp(Math.round((+a.p||400)/10)*10,100,1500),nc=unlockCost();
+    if(!n){log('料理の名前を入れてください');return}S.custom=S.custom||[];
+    if(S.custom.length>=10){log('オリジナルメニューは10品までです');return}
+    if(R.some(r=>r.n===n)){log('同じ名前のメニューがあります');return}
+    if(S.money<nc){log('お金が足りない…');return}
+    const id='c'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+    S.money-=nc;S.custom.push({id,n,p,t:clamp(Math.round(p/130),2,10),tag});syncCustom();S.unl.push(id);log('オリジナルメニュー「'+n+'」を開発した！')},
+  rename:a=>{const s=S.staff.find(k=>k.id===+a.id),n=String(a.name||'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,8);if(!s||!n)return;const old=s.name;s.name=n;log(old+'の名前を「'+n+'」に変えた')},
+  fire:a=>{const s=S.staff.find(k=>k.id===+a.id);if(!s||S.staff.length<=1)return;const c=cust.find(k=>k.cook===s.id);if(c)c.cook=null;S.staff.splice(S.staff.indexOf(s),1);log(s.name+'とお別れした')},
+  unlock:a=>{const r=RM[a.id],nc=unlockCost();if(!r||S.unl.includes(a.id)||S.money<nc)return;S.money-=nc;S.unl.push(a.id);log('新レシピ「'+r.n+'」を開発した！')},
+  expand:()=>{const nx=S.exp+1;if(nx>=SIZES.length||S.money<EXPCOST[nx]||S.chap<nx)return;S.money-=EXPCOST[nx];S.exp=nx;log('お店が広くなった！');checkChapter()},
+  price:a=>{if(S.rec[a.id])S.rec[a.id].p=clamp(+a.v||1,.5,2)},
+  toggle:a=>{if(S.rec[a.id])S.rec[a.id].on=!!a.on},
+  speed:a=>setSpeed(+a.v===2?2:1),
+  pause:a=>setPause(!!a.p),
+  gift:a=>{S.money+=100;log('「'+String(a.shop||'どこかのお店').slice(0,12)+'」から差し入れ（新鮮なお魚）が届いた！ +¥100')},
+  cheer:a=>{S.cheerUntil=Date.now()+60000;log('「'+String(a.shop||'どこかのお店').slice(0,12)+'」から応援が届いた！60秒間お客さんが増える')}};
+function act(type,a={}){if(net.role==='guest'){net.send(type,a);return}if(!ACT[type])return;ACT[type](a);renderPanel()}
+
 /* ---------- 入力 ---------- */
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));renderPanel()};
-$('#staffbar').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-act]');if(el&&S&&!el.disabled)snack(+el.dataset.id)});
-function cancelMove(){if(movingF){S.furn.push(movingF);log(F[movingF.id].n+'の移動をやめた');movingF=null}}
+$('#staffbar').addEventListener('pointerdown',e=>{const el=e.target.closest('[data-act]');if(el&&S&&!el.disabled)act('snack',{id:+el.dataset.id})});
+function cancelMove(){if(movingF){log(F[movingF.id].n+'の移動をやめた');movingF=null}}
 $('#scene').addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.key==='Escape'&&S){cancelMove();movingMode=false;placing=null;removing=false;renderPanel()}});
 $('#scene').addEventListener('pointerdown',e=>{
@@ -741,62 +818,81 @@ $('#scene').addEventListener('pointerdown',e=>{
   const t=e.target.closest('[data-x]'),x=t?+t.dataset.x:-1,y=t?+t.dataset.y:-1;
   const hi=t?S.hair.findIndex(k=>k.x===x&&k.y===y):-1;
   // 毛玉の回収は右クリック（タッチ操作ではタップでも可）
-  if(e.button===2||(e.pointerType==='touch'&&hi>=0&&!placing&&!movingF&&!removing)){e.preventDefault();if(hi>=0){S.hair.splice(hi,1);S.st.clean++;pop({x,y},'きれい！')}return}
+  if(e.button===2||(e.pointerType==='touch'&&hi>=0&&!placing&&!movingF&&!removing)){e.preventDefault();if(hi>=0)act('clean',{x,y});return}
   if(e.button!==0&&e.pointerType==='mouse')return;
-  const pt=e.target.closest('.pet');if(pt&&!movingF&&!placing){petCat(+pt.dataset.id);return}
+  const pt=e.target.closest('.pet');if(pt&&!movingF&&!placing){act('pet',{id:+pt.dataset.id});return}
   if(!t||y<1)return;
   const f=S.furn.find(k=>k.x===x&&k.y===y);
   // 移動先を選ぶ
   if(movingF){
+    if(x===movingF.x&&y===movingF.y){cancelMove();return}
     if(f){log('そこには家具があります');return}
-    if(!canPlace(x,y)){log('そこに置くと通り道がふさがってしまいます（回り道できる場所に置こう）');return}
-    movingF.x=x;movingF.y=y;S.furn.push(movingF);{const k=S.hair.findIndex(q=>q.x===x&&q.y===y);if(k>=0)S.hair.splice(k,1)}log(F[movingF.id].n+'を移動した');movingF=null;renderPanel();return}
+    const src=S.furn.find(k=>k.x===movingF.x&&k.y===movingF.y);if(!src){movingF=null;return}
+    if(!canPlace(x,y,src.id,src)){log(BLOCK);return}
+    act('move',{fx:movingF.x,fy:movingF.y,tx:x,ty:y});movingF=null;return}
   // 移動モード：置いた家具をクリックで持ち上げる
   if(movingMode&&f){
     if(cust.some(c=>c.seat===f)){log('お客さんが座っているので動かせません');return}
-    if(S.staff.some(s=>s.state==='sleep'&&s.bed&&s.bed.x===f.x&&s.bed.y===f.y)){log('店員が寝ているので動かせません');return}
-    S.furn.splice(S.furn.indexOf(f),1);movingF=f;log(F[f.id].n+'を持ち上げた。置きたいマスをクリック');return}
+    if(bedBusy(f)){log('店員が寝ているので動かせません');return}
+    movingF={x:f.x,y:f.y,id:f.id};log(F[f.id].n+'を持ち上げた。置きたいマスをクリック');return}
   if(movingMode)return;
   if(placing&&!f){const it=F[placing];if(S.money<it.cost){log('お金が足りない…');return}
-    if(!canPlace(x,y)){log('そこに置くと通り道がふさがってしまいます（回り道できる場所に置こう）');return}
-    S.money-=it.cost;S.furn.push({x,y,id:placing});if(hi>=0)S.hair.splice(hi,1);log(it.n+'を置いた');renderPanel();return}
-  if(removing&&f){if(cust.some(c=>c.seat===f)){log('お客さんが座っています');return}S.furn.splice(S.furn.indexOf(f),1);S.money+=F[f.id].cost/2;log(F[f.id].n+'を撤去した');renderPanel();return}});
+    if(!canPlace(x,y,placing)){log(BLOCK);return}
+    act('place',{id:placing,x,y});return}
+  if(removing&&f)act('remove',{x,y})});
 $('#pbody').addEventListener('click',e=>{
   const el=e.target.closest('button[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-  if(a==='hire'){const s=S.cand[+el.dataset.i],cost=Math.round(B[s.breed].cost*(1+.3*(s.lv-1)));if(S.money<cost||S.staff.length>=CAP[S.exp])return;S.money-=cost;S.staff.push(s);S.cand.splice(+el.dataset.i,1);log(s.name+'（'+B[s.breed].n+'）が仲間になった！')}
-  if(a==='fire'){const s=S.staff.find(k=>k.id===+id);showModal('お別れしますか？','<p>'+esc(s.name)+'とお別れします。</p>',[{l:'お別れする',f:()=>{const c=cust.find(k=>k.cook===s.id);if(c)c.cook=null;S.staff.splice(S.staff.indexOf(s),1);renderPanel()}},{l:'やめる',ghost:1}]);return}
-  if(a==='unlock'){const r=RM[id],nc=unlockCost();if(S.unl.includes(id)||S.money<nc)return;S.money-=nc;S.unl.push(id);log('新レシピ「'+r.n+'」を開発した！')}
+  if(a==='hire'){act('hire',{sid:+el.dataset.sid});return}
+  if(a==='fire'){const s=S.staff.find(k=>k.id===+id);if(!s)return;showModal('お別れしますか？','<p>'+esc(s.name)+'とお別れします。</p>',[{l:'お別れする',f:()=>act('fire',{id:s.id})},{l:'やめる',ghost:1}]);return}
+  if(a==='rename'){const s=S.staff.find(k=>k.id===+id);if(!s)return;
+    showModal('名前を変える','<p>'+esc(s.name)+'（'+B[s.breed].n+'）の新しい名前（8文字まで）</p><input id="renameIn" maxlength="8" style="font:inherit;font-size:16px;width:100%;padding:10px;border-radius:12px;border:2px solid var(--ol);background:#fff;color:#5a3527">',
+      [{l:'変える',f:()=>{const v=($('#renameIn')||{}).value||'';if(v.trim())act('rename',{id:s.id,name:v})}},{l:'やめる',ghost:1}]);
+    const inp=$('#renameIn');inp.value=s.name;inp.focus();inp.select();
+    inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();const b=document.querySelector('#mbox .btns button');if(b)b.click()}});return}
+  if(a==='customAdd'){act('custom',{name:$('#cuName').value,tag:$('#cuTag').value,p:+$('#cuP').value});return}
+  if(a==='unlock'){act('unlock',{id});return}
+  if(a==='expand'){act('expand');return}
   if(a==='buy'){cancelMove();movingMode=false;placing=placing===id?null:id;removing=false}
   if(a==='cancel'){placing=null;removing=false;cancelMove();movingMode=false}
   if(a==='move'){cancelMove();movingMode=!movingMode;placing=null;removing=false}
   if(a==='remove'){cancelMove();movingMode=false;removing=!removing;placing=null}
-  if(a==='expand'){const nx=S.exp+1;if(S.money<EXPCOST[nx]||S.chap<nx)return;S.money-=EXPCOST[nx];S.exp=nx;log('お店が広くなった！');checkChapter()}
-  if(a==='gift'||a==='cheer')sendTown(a,el.dataset.peer);
+  if(a==='gift'||a==='cheer')sendTown(a,el.dataset.uid);
   renderPanel()});
 $('#pbody').addEventListener('input',e=>{
-  const el=e.target;if(el.dataset.act==='price'){const v=+el.value/100,r=RM[el.dataset.id];S.rec[r.id].p=v;$('#pr-'+r.id).textContent=yen(r.p*v)+'（'+el.value+'%）'}
-  if(el.dataset.act==='toggle'){S.rec[el.dataset.id].on=el.checked}});
-const setSpeed=v=>{speed=v;$('#bS1').classList.toggle('on',v===1);$('#bS2').classList.toggle('on',v===2)};
-$('#bTheme').onclick=themePicker;$('#bS1').onclick=()=>setSpeed(1);$('#bS2').onclick=()=>setSpeed(2);
-$('#bPause').onclick=()=>{paused=!paused;$('#bPause').textContent=paused?'▶':'II';$('#bPause').classList.toggle('on',paused)};
+  const el=e.target;if(el.dataset.act==='price'){const v=+el.value/100,r=RM[el.dataset.id];$('#pr-'+r.id).textContent=yen(r.p*v)+'（'+el.value+'%）';if(net.role!=='guest')S.rec[r.id].p=v}});
+$('#pbody').addEventListener('change',e=>{
+  const el=e.target;if(el.dataset.act==='price')act('price',{id:el.dataset.id,v:+el.value/100});
+  if(el.dataset.act==='toggle')act('toggle',{id:el.dataset.id,on:el.checked})});
+function speedUI(){$('#bS1').classList.toggle('on',speed===1);$('#bS2').classList.toggle('on',speed===2);$('#bPause').textContent=paused?'▶':'II';$('#bPause').classList.toggle('on',paused)}
+function setSpeed(v){speed=v;speedUI()}
+function setPause(p){paused=p;speedUI()}
+$('#bTheme').onclick=themePicker;$('#bS1').onclick=()=>act('speed',{v:1});$('#bS2').onclick=()=>act('speed',{v:2});
+$('#bPause').onclick=()=>act('pause',{p:!paused});
 
 /* ---------- セーブ ---------- */
 const LS='nekoresto-save-v1';let cloud=null;
-function save(){if(movingF){S.furn.push(movingF);movingF=null}S.savedAt=Date.now();const j=JSON.stringify(S);try{localStorage.setItem(LS,j)}catch(e){}
-  if(db&&myUid)db.doc('data/users/'+myUid+'/save').set({json:j,savedAt:S.savedAt}).catch(()=>{})}
+function save(){movingF=null;S.savedAt=Date.now();const j=JSON.stringify(S);
+  if(net.role==='host'){net.saveRoom(j);return}
+  if(net.role==='guest')return;
+  try{localStorage.setItem(LS,j)}catch(e){}
+  net.saveUser(j)}
 function localSave(){try{const j=localStorage.getItem(LS);return j?JSON.parse(j):null}catch(e){return null}}
 function bestSave(){const l=localSave();if(cloud&&(!l||cloud.savedAt>(l.savedAt||0)))return cloud;return l}
-function start(st){
+function prepState(st){
   S=st;
   if(!S.v||S.v<2){S.furn.forEach(f=>f.y++);S.hair.forEach(q=>q.y++);S.v=2}
-  if(S.theme&&THEMES[S.theme])applyTheme(S.theme);else S.theme=theme;
   if(S.v<3){const old=['cheese','seed','sasami','pudding','maguro','hamburg','funamori'].filter(k=>S.unl.includes(k)).length;S.unl=R.slice(0,2+old).map(r=>r.id);S.rec=Object.fromEntries(R.map(r=>[r.id,{on:true,p:1,n:0}]));S.v=3}
   R.forEach(r=>{if(!S.rec[r.id])S.rec[r.id]={on:true,p:1,n:0}});
+  S.hair=S.hair||[];S.cand=S.cand||[];S.ach=S.ach||[];S.unl=S.unl||[];S.st.seasons=S.st.seasons||[];S.st.sp=S.st.sp||{};S.custom=S.custom||[];syncCustom()}
+function start(st){
+  prepState(st);
+  if(S.theme&&THEMES[S.theme])applyTheme(S.theme);else S.theme=theme;
   S.staff.forEach(s=>{s.state='idle';s.path=[];s.bed=null;s.target=null;s.t=0});uid=Math.max(100,...S.staff.map(s=>s.id+1),...S.cand.map(s=>s.id+1));cust=[];pops=[];critSpawned=false;claimDone=false;S.clock=540;S.today={cust:0,sales:0,lost:0,cost:0};
-  $('#title').hidden=true;paused=false;$('#bPause').textContent='II';renderPanel();render();
+  $('#title').hidden=true;paused=false;speedUI();renderPanel();render();
   if(S.day===1&&!S.st.cust)showModal('第1章　'+CH[0].n,'<p>'+esc(CH[0].s)+'</p><p><b>目標：</b>'+esc(CH[0].g)+'</p><p style="font-size:13px;color:var(--sub)">床の毛玉は右クリックでそうじ。置いた家具は家具タブの「移動モード」で動かせます。寝てしまった店員はなでるかおやつで起こそう。</p>',[{l:'開店！'}])}
-$('#bNew').onclick=()=>{const n=$('#nameIn').value.trim()||'ねこ亭';start(newState(n.slice(0,12)))};
-$('#bCont').onclick=()=>{const s=bestSave();if(s)start(s)};
+$('#bNew').onclick=()=>{const n=$('#nameIn').value.trim()||'ねこ亭';net.role='solo';start(newState(n.slice(0,12)))};
+$('#bCont').onclick=()=>{const s=bestSave();if(s){net.role='solo';start(s)}};
+$('#bJoin').onclick=()=>{const c=$('#roomIn').value.trim();if(!c){coopMsg('あいことばを入れてください');return}joinRoom(c,($('#nameIn').value.trim()||'ねこ亭').slice(0,12))};
 if(localSave())$('#bCont').hidden=false;
 { // タイトルの絵
   OX=0;OY=0;const ox=-1.5,oy=-1.5;let g=poly([P(ox,oy),P(ox+3,oy),P(ox+3,oy+3),P(ox,oy+3)],'#f8e6cf')+poly([P(ox,oy),P(ox+3,oy),P(ox+3,oy,90),P(ox,oy,90)],'#fbd3dc')+poly([P(ox,oy),P(ox,oy+3),P(ox,oy+3,90),P(ox,oy,90)],'#f6c0cd');
@@ -804,53 +900,121 @@ if(localSave())$('#bCont').hidden=false;
   g+=chr(.9,-1,0,catSVG('#f0a54a','tora','',false),'#f0a54a',{apron:1,hat:1});
   $('#hero').innerHTML=g}
 
-setInterval(()=>{if(!S)return;if(!paused&&!modal&&!document.hidden){for(let i=0;i<speed;i++)tick(.05)}render()},50);
+/* お手伝い役の画面：店長役から届いた状態のあいだを、歩く動きだけ補う */
+function guestTick(dt){
+  if(paused||hostModal)return;
+  for(let i=0;i<speed;i++){
+    if(S.clock<1340)S.clock+=dt*8;
+    cust.forEach(c=>{if((c.state==='walk'||c.state==='exit')&&c.path&&c.path.length)stepPath(c,dt,2.4)});
+    S.staff.forEach(s=>{if((s.state==='serve'||s.state==='return'||s.state==='clean')&&s.path&&s.path.length)stepPath(s,dt,2.6)});
+    pops.forEach(p=>p.life-=dt);pops=pops.filter(p=>p.life>0)}}
+setInterval(()=>{if(!S)return;
+  if(net.role==='guest'){guestTick(.05);render();return}
+  if(!paused&&!modal&&(!document.hidden||net.role==='host')){for(let i=0;i<speed;i++)tick(.05)}render()},50);
 let pDown=false;$('#pbody').addEventListener('pointerdown',()=>pDown=true);addEventListener('pointerup',()=>setTimeout(()=>pDown=false,50));
-setInterval(()=>{if(S){checkAch();checkChapter();if(!pDown&&tab==='staff')renderPanel()}},1500);
+setInterval(()=>{if(S){if(net.role!=='guest'){checkAch();checkChapter()}if(!pDown&&tab==='staff')renderPanel()}},1500);
 
-/* ---------- マルチプレイ（商店街・ランキング） ---------- */
-let room=null,db=null,user=null,myUid=null,myPeer=null,peers=[],rank=[],cool=0,gotFrom={};
+/* ---------- Firebase（協力プレイ・セーブ・ランキング・商店街） ---------- */
+const FB_CONFIG={
+  apiKey:"AIzaSyDOckd09w6TuOx80lvUR3U2DvJbS_dbD80",
+  authDomain:"neko-store01.firebaseapp.com",
+  databaseURL:"https://neko-store01-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"neko-store01",
+  storageBucket:"neko-store01.firebasestorage.app",
+  messagingSenderId:"946403646361",
+  appId:"1:946403646361:web:bd665dfbcf26dcaa8f9108"};
+let peers=[],rank=[],cool=0,gotFrom={},hostModal=false,lastPresenceAt=0,members=0;
+const net={role:'solo',ok:false,err:'',uid:null,db:null,key:null,code:'',off:0,host:null,timers:[],offs:[],
+  now(){return Date.now()+this.off},
+  ref(p){return this.db.ref(p)},
+  room(p=''){return this.db.ref('rooms/'+this.key+(p?'/'+p:''))},
+  send(type,a){if(!this.ok||!this.key)return;this.room('actions').push({type,a:JSON.stringify(a||{}),by:this.uid}).catch(()=>log('送信できませんでした'))},
+  saveRoom(j){if(this.ok&&this.key)this.room('save').set({json:j,savedAt:Date.now()}).catch(()=>{})},
+  saveUser(j){if(this.ok)this.ref('users/'+this.uid+'/save').set({json:j,savedAt:Date.now()}).catch(()=>{})},
+  clear(){this.timers.forEach(t=>clearInterval(t));this.timers=[];this.offs.forEach(f=>f());this.offs=[]},
+  on(ref,ev,fn){ref.on(ev,fn);this.offs.push(()=>ref.off(ev,fn))}};
+function coopMsg(t){const el=$('#coopMsg');if(el)el.textContent=t}
+function roomKey(t){let a=0x811c9dc5,b=0x9747b28c;for(const ch of t.toLowerCase()){const c=ch.codePointAt(0);a=Math.imul(a^c,16777619)>>>0;b=Math.imul(b^c,2246822519)>>>0}return 'r'+a.toString(36)+b.toString(36)}
+function coopChip(){const c=$('#cCoop');if(!c)return;if(net.role==='solo'){c.hidden=true;return}c.hidden=false;c.textContent=(net.role==='host'?'協力プレイ（店長役）':'協力プレイ（お手伝い）')+' '+Math.max(1,members)+'人'}
+/* 店長役：ゲームを進めて、状態を送る */
+async function claimHost(){
+  const res=await net.room('host').transaction(cur=>{const now=net.now();if(!cur||cur.uid===net.uid||now-(cur.hb||0)>15000)return{uid:net.uid,hb:now};return});
+  return res.committed&&res.snapshot.val()&&res.snapshot.val().uid===net.uid}
+const serC=c=>Object.assign({},c,{seat:c.seat?[c.seat.x,c.seat.y]:null});
+function becomeHost(){
+  net.clear();net.role='host';coopChip();
+  net.room('host').onDisconnect().remove();
+  net.timers.push(setInterval(()=>net.room('host').set({uid:net.uid,hb:net.now()}).catch(()=>{}),4000));
+  net.timers.push(setInterval(()=>{if(!S)return;
+    const j=JSON.stringify({S,cust:cust.map(serC),pops,logs:logBuf,paused,speed,modal,by:net.uid});
+    net.room('state').set({j,t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{})},250));
+  net.on(net.room('actions'),'child_added',s=>{const v=s.val()||{};s.ref.remove();if(!S||!ACT[v.type])return;let a={};try{a=JSON.parse(v.a||'{}')}catch(e){}ACT[v.type](a)});
+  joinMembers()}
+/* お手伝い役：届いた状態を表示して、操作を店長役に送る */
+function applySnap(o){
+  S=o.S;prepState(S);
+  cust=(o.cust||[]).map(c=>Object.assign(c,{seat:c.seat?S.furn.find(f=>f.x===c.seat[0]&&f.y===c.seat[1])||null:null}));
+  pops=o.pops||[];logBuf=o.logs||[];renderLog();speed=o.speed===2?2:1;paused=!!o.paused;hostModal=!!o.modal;speedUI();
+  uid=Math.max(uid,...S.staff.map(s=>s.id+1),...S.cand.map(s=>s.id+1))}
+function becomeGuest(){
+  net.clear();net.role='guest';coopChip();coopMsg('店長役の画面につないでいます…');
+  let first=true;
+  net.on(net.room('state'),'value',s=>{const v=s.val();if(!v||!v.j)return;let o;try{o=JSON.parse(v.j)}catch(e){return}
+    if(o.by===net.uid)return;applySnap(o);if(first){first=false;$('#title').hidden=true;renderPanel();log('協力プレイに参加しました（お手伝い役）')}});
+  net.on(net.room('host'),'value',s=>{net.host=s.val()});
+  net.timers.push(setInterval(async()=>{const h=net.host;if(h&&net.now()-(h.hb||0)<15000)return;
+    if(!S)return;if(await claimHost()){becomeHost();log('相手がいなくなったので、あなたが店長役になりました')}},3000));
+  joinMembers()}
+function joinMembers(){
+  const me=net.room('members/'+net.uid);me.set(true);me.onDisconnect().remove();
+  net.on(net.room('members'),'value',s=>{members=s.numChildren();coopChip()})}
+async function joinRoom(code,name){
+  if(!net.ok){coopMsg(net.err?'通信の準備に失敗しました（'+net.err+'）':'通信の準備中です。少し待ってからもう一度押してください');return}
+  net.key=roomKey(code);net.code=code;coopMsg('お店をさがしています…');
+  try{
+    const h=(await net.room('host').once('value')).val();
+    if(h&&h.uid!==net.uid&&net.now()-(h.hb||0)<15000){becomeGuest();return}
+    if(!(await claimHost())){becomeGuest();return}
+    const sv=(await net.room('save').once('value')).val();let st=null;if(sv&&sv.json){try{st=JSON.parse(sv.json)}catch(e){}}
+    becomeHost();start(st||newState(name));
+    log(st?'2人のお店を開きました（店長役）。相手が同じあいことばで入ると一緒に遊べます':'新しい2人のお店を作りました（店長役）。相手に同じあいことばで入ってもらおう');
+  }catch(e){coopMsg('入れませんでした（'+(e.code||e.message)+'）')}}
+/* 商店街・ランキング */
 function townHTML(){
-  let h='<div class="hint">同じページを開いている仲間のお店が並びます。差し入れ（相手に¥100）と応援（相手の来客が60秒アップ）を送れます。</div><h3>いま営業中のお店</h3>';
-  if(!room)h+='<p class="hint">この表示ではマルチプレイに接続できません。共有されたページをサインインして開くと使えます。</p>';
-  else{const list=peers.filter(p=>p.kind==='viewer'&&p.presence&&p.presence.shop);
-    if(!list.length)h+='<p class="hint">まだ誰もいません。このページを仲間に共有してみよう。</p>';
-    h+=list.map(p=>{const pr=p.presence,me=p.sameTab;return`<div class="row"><div class="ic">${catSVG('#f0a54a','tora','',false)}</div><div class="tx"><b>${esc(pr.shop)}${me?' <span class="tag">あなた</span>':''}</b><small>${esc(CH[clamp(+pr.chap||0,0,4)].n)} ・ ${esc(pr.day)}日目 ・ ★${esc(pr.rep)}</small></div>${me?'':`<div style="display:flex;flex-direction:column;gap:6px"><button data-act="gift" data-peer="${esc(p.peer)}" ${Date.now()<cool?'disabled':''}>差し入れ</button><button class="ghost" data-act="cheer" data-peer="${esc(p.peer)}" ${Date.now()<cool?'disabled':''}>応援</button></div>`}</div>`}).join('')}
+  let h='<div class="hint">いま遊んでいるお店が並びます。差し入れ（相手に¥100）と応援（相手の来客が60秒アップ）を送れます。</div><h3>いま営業中のお店</h3>';
+  if(!net.ok)h+='<p class="hint">'+(net.err?'通信につながりませんでした（'+esc(net.err)+'）':'通信の準備中です…')+'</p>';
+  else{const list=peers.filter(p=>p.shop);
+    if(!list.length)h+='<p class="hint">まだ誰もいません。</p>';
+    h+=list.map(p=>{const me=p.id===net.uid;return`<div class="row"><div class="ic">${catSVG('#f0a54a','tora','',false)}</div><div class="tx"><b>${esc(p.shop)}${me?' <span class="tag">あなた</span>':''}${p.coop?' <span class="tag">協力プレイ</span>':''}</b><small>${esc(CH[clamp(+p.chap||0,0,4)].n)} ・ ${esc(p.day)}日目 ・ ★${esc(p.rep)}</small></div>${me?'':`<div style="display:flex;flex-direction:column;gap:6px"><button data-act="gift" data-uid="${esc(p.id)}" ${Date.now()<cool?'disabled':''}>差し入れ</button><button class="ghost" data-act="cheer" data-uid="${esc(p.id)}" ${Date.now()<cool?'disabled':''}>応援</button></div>`}</div>`}).join('')}
   h+='<h3>累計売上ランキング</h3>';
-  if(!db)h+='<p class="hint">ランキングはサインインして開くと表示されます。</p>';
+  if(!net.ok)h+='<p class="hint">通信につながると表示されます。</p>';
   else if(!rank.length)h+='<p class="hint">まだ記録がありません。1日を終えると載ります。</p>';
-  else h+=rank.map((r,i)=>`<div class="row"><b style="width:28px">${i+1}</b><div class="tx"><b>${esc(r.shop)}${r.id===myUid?' <span class="tag">あなた</span>':''}</b><small>評論家 ${stars(clamp(+r.critic||0,0,3))} ・ ${esc(r.day)}日目</small></div><span class="price">${yen(+r.total||0)}</span></div>`).join('');
+  else h+=rank.map((r,i)=>`<div class="row"><b style="width:28px">${i+1}</b><div class="tx"><b>${esc(r.shop)}${r.id===net.uid?' <span class="tag">あなた</span>':''}</b><small>評論家 ${stars(clamp(+r.critic||0,0,3))} ・ ${esc(r.day)}日目</small></div><span class="price">${yen(+r.total||0)}</span></div>`).join('');
   return h}
-async function sendTown(kind,peer){
-  if(!room||Date.now()<cool)return;cool=Date.now()+30000;
-  try{await room.emit(kind,{to:peer});log(kind==='gift'?'差し入れを届けた！':'応援を送った！')}
-  catch(e){log(e&&e.code==='not_permitted'?'閲覧のみの権限では送れません':'送信できませんでした');cool=0}
+function sendTown(kind,to){
+  if(!net.ok||!S||Date.now()<cool||!to)return;cool=Date.now()+30000;
+  net.ref('inbox/'+to).push({kind,from:net.uid,shop:S.name.slice(0,12),t:firebase.database.ServerValue.TIMESTAMP})
+    .then(()=>log(kind==='gift'?'差し入れを届けた！':'応援を送った！')).catch(()=>{log('送信できませんでした');cool=0});
   setTimeout(()=>{if(tab==='town')renderPanel()},30100)}
-function shopOf(peer){const p=peers.find(x=>x.peer===peer);return p&&p.presence&&p.presence.shop?String(p.presence.shop).slice(0,12):'どこかのお店'}
 function presenceTick(){
-  if(!room||!S)return;const d={shop:S.name,chap:S.chap,day:S.day,rep:S.rep.toFixed(1)},k=JSON.stringify(d);
-  if(k===lastPresence)return;lastPresence=k;room.presence(d).catch(()=>{})}
-function writeRank(){if(db&&myUid&&S)db.doc('ranking/'+myUid).set({shop:S.name.slice(0,12),total:Math.round(S.st.total),critic:S.st.critic,day:S.day,rep:+S.rep.toFixed(2),t:Date.now()}).catch(()=>{})}
+  if(!net.ok||!S)return;const d={shop:S.name.slice(0,12),chap:S.chap,day:S.day,rep:S.rep.toFixed(1),coop:net.role!=='solo'?1:0},k=JSON.stringify(d);
+  if(k===lastPresence&&Date.now()-lastPresenceAt<30000)return;lastPresence=k;lastPresenceAt=Date.now();
+  const r=net.ref('presence/'+net.uid);r.set(Object.assign(d,{t:firebase.database.ServerValue.TIMESTAMP})).catch(()=>{});r.onDisconnect().remove()}
+function writeRank(){if(net.ok&&S&&net.role!=='guest')net.ref('ranking/'+net.uid).set({shop:S.name.slice(0,12),total:Math.round(S.st.total),critic:S.st.critic,day:S.day,rep:+S.rep.toFixed(2),t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{})}
 (async()=>{
-  if(!window.claude||!window.claude.use)return;
-  try{user=await window.claude.use('user');if(user)myUid=await user.id()}catch(e){}
-  try{db=await window.claude.use('db')}catch(e){}
-  if(db){
-    db.collection('ranking').orderBy('total','desc').limit(20).onSnapshot(s=>{rank=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(tab==='town')renderPanel()},()=>{});
-    if(myUid)db.doc('data/users/'+myUid+'/save').get().then(d=>{if(d.exists){try{const v=JSON.parse(d.data().json);cloud=v;$('#bCont').hidden=false}catch(e){}}}).catch(()=>{})}
-  try{room=await window.claude.use('room')}catch(e){}
-  if(room){
-    room.onPeers(ch=>{peers=ch.peers.slice();const me=peers.find(p=>p.sameTab);if(me)myPeer=me.peer;
-      const n=peers.filter(p=>p.kind==='viewer'&&!p.sameTab&&p.presence&&p.presence.shop).length;
-      const c=$('#cOnline');c.hidden=false;c.textContent='商店街 '+(n+1)+'店';if(tab==='town')renderPanel()},()=>{});
-    const recv=(m,kind)=>{
-      if(!S||m.sameTab||!m.data||m.data.to!==myPeer)return;
-      const k=m.peer+kind;if(gotFrom[k]&&Date.now()-gotFrom[k]<25000)return;gotFrom[k]=Date.now();
-      if(kind==='gift'){S.money+=100;log('「'+shopOf(m.peer)+'」から差し入れ（新鮮なお魚）が届いた！ +¥100')}
-      else{S.cheerUntil=Date.now()+60000;log('「'+shopOf(m.peer)+'」から応援が届いた！60秒間お客さんが増える')}};
-    room.on('gift',m=>recv(m,'gift'),()=>{});room.on('cheer',m=>recv(m,'cheer'),()=>{});
-    lastPresence='';presenceTick()}
-  renderPanel()})();
+  if(!window.firebase){net.err='Firebaseを読み込めませんでした';coopMsg('協力プレイは、インターネットにつながったページで使えます');return}
+  try{
+    firebase.initializeApp(FB_CONFIG);
+    const cred=await firebase.auth().signInAnonymously();
+    net.uid=cred.user.uid;net.db=firebase.database();net.ok=true;
+  }catch(e){net.err=e.code||e.message||'不明なエラー';coopMsg('通信の準備に失敗しました（'+net.err+'）');renderPanel();return}
+  net.ref('.info/serverTimeOffset').on('value',s=>{net.off=s.val()||0});
+  net.ref('ranking').orderByChild('total').limitToLast(20).on('value',s=>{const a=[];s.forEach(c=>{a.push(Object.assign({id:c.key},c.val()))});rank=a.reverse();if(tab==='town')renderPanel()},()=>{});
+  net.ref('presence').on('value',s=>{const now=net.now(),a=[];s.forEach(c=>{const v=c.val();if(v&&now-(+v.t||0)<120000)a.push(Object.assign({id:c.key},v))});peers=a;
+    const o=$('#cOnline');o.hidden=false;o.textContent='商店街 '+Math.max(1,a.length)+'店';if(tab==='town')renderPanel()},()=>{});
+  net.ref('inbox/'+net.uid).on('child_added',s=>{const v=s.val()||{};s.ref.remove();if(!S)return;const k=(v.from||'')+v.kind;if(gotFrom[k]&&Date.now()-gotFrom[k]<25000)return;gotFrom[k]=Date.now();act(v.kind==='gift'?'gift':'cheer',{shop:v.shop})},()=>{});
+  net.ref('users/'+net.uid+'/save').once('value').then(s=>{const v=s.val();if(v&&v.json){try{cloud=JSON.parse(v.json);$('#bCont').hidden=false}catch(e){}}}).catch(()=>{});
+  coopMsg('');renderPanel()})();
 }
 </script>
 <script>
